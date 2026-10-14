@@ -1,0 +1,8 @@
+{
+    "permissions": {
+        "allow": [
+            "mcp(playwright/*)",
+            "mcp(context7/*)"
+        ]
+    }
+}

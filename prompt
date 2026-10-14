@@ -1,0 +1,37 @@
+I need to build a Web App with React JS and Vite give me a very effiecient Prompt  such that the Antigravity models can generate a good And Enterprise class UI, obeying the Design.md line by line and making Sure the The Login Page Adheres pixel to pixel with the Screen shot added making sure the UI Generated is With Tailwind Css such that the Dark mode and light mode is exacly like the Screen Shots
+       There needs to be RBAC Set up as below
+       # There are Basically 4 Roles 
+        - Associate : The User that has Access to all the Data of the Cases/Loan Settlement that he is made a part of.
+                     + The User can Edit/Update the Data of the cases in his pool but will requires an Approval to push notifications or Have the Entry Finalized.
+                     + The User 
+        - Senior Associate : The User that has Access to all the Data of the Cases/Loan Settlement that he is made a part of. 
+                     + The User can Add/Edit/Update the Data of the cases in his pool and will not requires an Approval to push notifications or Have the Entry Finalized.
+                     + He can Request a Associate to be Assigned at his Case/Loan-Settlement, The approval has to come from managing partner.
+        - Managing Partner: The User that has Access to all the Data of the Cases/Loan Settlement. 
+                     + The User can Add/Edit/Update the Data of the cases in his pool and will not requires an Approval to push notifications or Have the Entry Finalized.
+                     + The User can add/remove Senior Associates and Associates to Cases/loanSettlements.
+                     + The User can deactivate any User from the System such that the Deactivated User's Login doesnt work
+                     + The User Does not have Access to Delete any Record from the System.
+                     + The User has a Special View such that the User can Access detailed Logs of every Actions made by All users.
+                     + Any Download of Documents should initiate an alert to Managing Director 
+                     + Access to a special Console to Select what action should trigger a Notification to Self
+        - Technical Admin: The User that has Access to all the Data of the Cases/Loan Settlement. 
+                     + The User can Add/Edit/Update the Data of the cases in his pool and will not requires an Approval to push notifications or Have the Entry Finalized.
+                     + The User can add/remove Senior Associates and Associates to Cases/loanSettlements.
+                     + The User can deactivate any User from the System such that the Deactivated User's Login doesnt work
+                     + The User Does not have Access to Delete any Record from the System.
+                     + The User has a Special View such that the User can Access detailed Logs of every Actions made by All users.
+                     + Any Download of Documents should initiate an alert to Managing Director 
+                     + Access to a special Console to Select what action should trigger a Notification to Self
+                     + The User has the authority to delete records with managing partner Approval.
+       # Screens:-
+              1. Login Screen with username password + MFA of Google Authenticator.
+              2. Sign Up Screen with All Details of User With MFA Google Authenticator Onboarding.
+              3. Home page Basic Choices Asking "Whats on your Mind?". (Onboard a Client/Check on the (Client/Loansettlement)/Manage Users )
+              4. Onboard Client form.(List of All Details fetched)
+              5. DOCX preview. 
+              6. Update Client view.
+              7. Screen to Customize the Acttions that should trigger Notifications to self.
+              8. Special Logger view with filter of Client/User/Case
+              9. Requests Screen: listing all the Approvals pending for approval at him 
+
