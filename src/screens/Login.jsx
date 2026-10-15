@@ -15,7 +15,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Red/amber terminal alert used for deactivated accounts and other gateway refusals. */
 function TerminalAlert({ kind, email }) {
   const map = {
-    DEACTIVATED: { tone: 'red', icon: OctagonAlert, code: 'ERR_403 · IDENTITY_LOCKED', title: 'Access Revoked — Account Deactivated', body: 'This signatory credential has been deactivated by a Managing Partner or Technical Administrator. All sessions are terminated. Contact chambers administration to restore access.' },
+    DEACTIVATED: { tone: 'red', icon: OctagonAlert, code: 'ERR_403 · IDENTITY_LOCKED', title: 'ACCOUNT DEACTIVATED BY MANAGING PARTNER', body: 'This signatory credential has been deactivated by a Managing Partner or Technical Administrator. All sessions are terminated. Contact chambers administration to restore access.' },
     PENDING: { tone: 'amber', icon: TriangleAlert, code: 'ERR_423 · ACTIVATION_PENDING', title: 'Enrolment Awaiting Activation', body: 'Your MFA enrolment is complete but a Managing Partner or Technical Admin has not yet approved this account.' },
     BAD_PASSWORD: { tone: 'amber', icon: TriangleAlert, code: 'ERR_401 · PASSPHRASE_MISMATCH', title: 'Credential Rejected', body: 'The passphrase does not match our enclave record. This attempt has been logged.' },
     NOT_FOUND: { tone: 'amber', icon: TriangleAlert, code: 'ERR_404 · IDENTITY_UNKNOWN', title: 'Identity Not Resolved', body: 'No signatory with this corporate email exists. Check the address or enroll a new account.' },

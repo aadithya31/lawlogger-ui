@@ -4,7 +4,7 @@ import { applyChanges, diffCase } from '../data/fields';
 import { can, canDecide, ROLES } from '../lib/rbac';
 import { verifyTotp } from '../lib/totp';
 
-const DB_KEY = 'cl.db.v1';
+const DB_KEY = 'cl.db.v2';
 const SESSION_KEY = 'cl.session.v1';
 
 const uid = (p) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -41,13 +41,15 @@ function withAudit(db, entry) {
   for (const r of db.users) {
     if (!r.active || (r.role !== ROLES.MP && r.role !== ROLES.ADMIN)) continue;
     const prefs = db.prefs[r.id] || defaultPrefs();
-    const forcedDocx = entry.action === 'DOCX_DOWNLOAD' && r.role === ROLES.MP;
+    const forcedDocx = entry.action === 'DOCUMENT_DOWNLOAD' && r.role === ROLES.MP;
     if (forcedDocx || (r.id !== entry.actorId && prefs[entry.action])) {
       notifs.push({
         id: uid('n'), userId: r.id, ts: log.ts, read: false,
         priority: forcedDocx || entry.action === 'DELETE_REQUEST' || entry.action === 'LOGIN_BLOCKED' ? 'HIGH' : 'NORMAL',
-        title: EVENT_LABEL[entry.action] || entry.action,
-        body: `${entry.actorName} · ${log.detail}${log.caseNo ? ' — ' + log.caseNo : ''}`,
+        title: forcedDocx ? 'SECURITY ALERT' : EVENT_LABEL[entry.action] || entry.action,
+        body: forcedDocx
+          ? `Document ${entry.fileName} downloaded by ${entry.actorName} (${entry.role})${log.caseNo ? ' — ' + log.caseNo : ''}`
+          : `${entry.actorName} · ${log.detail}${log.caseNo ? ' — ' + log.caseNo : ''}`,
       });
     }
   }
@@ -136,11 +138,12 @@ export function AuthAndRBACProvider({ children }) {
   const signup = useCallback((details) => {
     const d = dbRef.current;
     if (d.users.some((x) => x.email.toLowerCase() === details.email.toLowerCase())) return { ok: false, error: 'EXISTS' };
-    const nu = { id: uid('u'), ...details, active: false, status: 'pending', createdAt: now() };
+    const nu = { id: uid('u'), empId: details.barId, ...details, active: false, status: 'pending', createdAt: now() };
+    const reqId = uid('r');
     let next = { ...d, users: [...d.users, nu] };
-    next = { ...next, requests: [{ id: uid('r'), type: 'ACTIVATION', status: 'PENDING', requesterId: nu.id, createdAt: now(), summary: `New ${nu.role} enrolment with MFA bound`, payload: { userId: nu.id } }, ...next.requests] };
-    commit(withAudit(next, { actorId: nu.id, actorName: nu.name, role: nu.role, action: 'SIGNUP', status: 'PENDING', detail: 'Enrolled with TOTP — awaiting activation' }));
-    return { ok: true };
+    next = { ...next, requests: [{ id: reqId, type: 'ACTIVATION', status: 'PENDING', requesterId: nu.id, createdAt: now(), summary: `New ${nu.role} enrolment with MFA bound`, payload: { userId: nu.id } }, ...next.requests] };
+    commit(withAudit(next, { actorId: nu.id, actorName: nu.name, role: nu.role, action: 'USER_ONBOARDED', status: 'PENDING', detail: `${nu.dept || 'Chambers'} · TOTP bound — awaiting activation` }));
+    return { ok: true, requestId: reqId, userId: nu.id };
   }, [commit]);
 
   const impersonate = useCallback((userId) => {
@@ -159,16 +162,26 @@ export function AuthAndRBACProvider({ children }) {
     return live.filter((c) => c.team.seniorIds.includes(user.id) || c.team.associateIds.includes(user.id));
   }, [db.cases, user, role]);
 
-  const createCase = useCallback((data, team) => {
+  const createCase = useCallback((data, team, { requestedAssociateIds = [], docs = [] } = {}) => {
     if (!can(role, 'case.create')) return { ok: false };
     const d = dbRef.current;
     const seq = d.caseSeq + 1;
     const caseNo = `VCA/OTS/2026/${String(seq).padStart(4, '0')}`;
     const t = { seniorIds: [...(team?.seniorIds || [])], associateIds: [...(team?.associateIds || [])] };
     if (role === ROLES.SENIOR && !t.seniorIds.includes(user.id)) t.seniorIds.push(user.id);
-    const nc = { id: uid('c'), caseNo, ...structuredClone(data), team: t, status: 'ACTIVE', createdAt: now(), updatedAt: now() };
-    commit(withAudit({ ...d, caseSeq: seq, cases: [nc, ...d.cases] }, { ...actor(), action: 'CASE_CREATED', clientName: nc.client.name, caseNo, detail: `${nc.lender.bank} · ${nc.loan.type}` }));
-    return { ok: true, id: nc.id };
+    const nc = { id: uid('c'), caseNo, ...structuredClone(data), docs, team: t, status: 'ACTIVE', createdAt: now(), updatedAt: now() };
+    if (!nc.legal?.caseRef) nc.legal = { ...nc.legal, caseRef: `VCA/REF/2026/${String(seq).padStart(4, '0')}` };
+    const meta = { clientName: nc.client.name, caseNo };
+    let next = withAudit({ ...d, caseSeq: seq, cases: [nc, ...d.cases] }, { ...actor(), action: 'CASE_CREATED', ...meta, detail: `${nc.lender.bank} · ${nc.loan.type}${docs.length ? ` · ${docs.length} doc(s)` : ''}` });
+    // Senior Associates cannot assign Associates directly — each pick becomes an MP approval request.
+    const pending = role === ROLES.SENIOR ? requestedAssociateIds.filter((id) => !t.associateIds.includes(id)) : [];
+    for (const aid of pending) {
+      const a = d.users.find((x) => x.id === aid);
+      const req = { id: uid('r'), type: 'ASSIGN', status: 'PENDING', requesterId: user.id, caseId: nc.id, createdAt: now(), summary: 'Associate requested at onboarding', payload: { associateId: aid } };
+      next = withAudit({ ...next, requests: [req, ...next.requests] }, { ...actor(), action: 'ASSIGN_REQUEST', status: 'PENDING', ...meta, detail: `Requested ${a?.name}` });
+    }
+    commit(next);
+    return { ok: true, id: nc.id, caseNo, pendingAssign: pending.length };
   }, [commit, role, user]);
 
   const updateCase = useCallback((caseId, edited, { finalize = false, summary = '' } = {}) => {
@@ -281,11 +294,14 @@ export function AuthAndRBACProvider({ children }) {
 
   /* ---------------- Documents & notifications ---------------- */
 
-  const logDownload = useCallback((caseId, docName) => {
+  const logDownload = useCallback((caseId, fileName) => {
     const d = dbRef.current;
     const c = d.cases.find((x) => x.id === caseId);
-    commit(withAudit(d, { ...actor(), action: 'DOCX_DOWNLOAD', status: 'ALERTED', clientName: c.client.name, caseNo: c.caseNo, detail: `${docName} downloaded` }));
-    if (role !== ROLES.MP) toast({ title: 'Managing Partner alerted', body: `Download of ${docName} was logged and escalated.`, priority: 'HIGH', kind: 'info' });
+    const next = withAudit(d, { ...actor(), action: 'DOCUMENT_DOWNLOAD', fileName, status: 'ALERTED', clientName: c?.client.name || '', caseNo: c?.caseNo || '', detail: `${fileName} downloaded` });
+    // The explicit toast below replaces the auto-toast for any notification addressed to the current user.
+    for (const n of next.notifications) if (n.userId === user?.id) seenRef.current.add(n.id);
+    commit(next);
+    toast({ kind: 'security', priority: 'HIGH', title: 'SECURITY ALERT', body: `Document ${fileName} downloaded by ${user?.name} (${role}). Managing Partner notified.` });
   }, [commit, role, user, toast]);
 
   const prefs = (user && db.prefs[user.id]) || defaultPrefs();

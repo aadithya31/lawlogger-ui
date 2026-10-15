@@ -127,3 +127,101 @@ export function Avatar({ name, size = 28 }) {
     </span>
   );
 }
+
+/** Right-side full-height sheet. */
+export function Drawer({ open, onClose, title, code, children, width = 'max-w-[1040px]', right }) {
+  useEffect(() => {
+    if (!open) return;
+    const h = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="absolute inset-0 bg-[#181210]/40 dark:bg-black/60 backdrop-blur-[4px]" onClick={onClose} />
+      <aside className={cx('relative h-full w-full flex flex-col animate-slideIn bg-[#FBF9F4] border-l border-[#E2D9C8] shadow-2xl dark:bg-[#140D0B] dark:border-[#2E211D]', width)}>
+        <div className="h-[3px] bg-[#B5893D] dark:bg-[#C89D4F] shrink-0" />
+        <div className="flex items-start justify-between gap-4 px-7 pt-5 pb-4 border-b border-[#E6DFD1] dark:border-[#261B18] bg-white dark:bg-[#18100E] shrink-0">
+          <div>
+            {code && <div className="micro mb-1 flex items-center gap-2"><span className="w-2 h-2 bg-[#B5893D] dark:bg-[#C89D4F]" />{code}</div>}
+            <h2 className="text-[20px] font-bold tracking-tight text-[#181210] dark:text-[#F4EFE6]">{title}</h2>
+          </div>
+          <div className="flex items-center gap-2">
+            {right}
+            <button onClick={onClose} className="h-8 w-8 flex items-center justify-center border bg-white border-[#E0D8C8] text-[#6E655C] hover:border-[#C59B52] dark:bg-[#18100E] dark:border-[#2E211D] dark:text-[#8A7E74]" aria-label="Close drawer"><X size={15} /></button>
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto px-7 py-6">{children}</div>
+      </aside>
+    </div>
+  );
+}
+
+/** Label + control + hint/error line. Pass the input as children. */
+export function FormField({ id, label, req, hint, error, right, className = '', children }) {
+  return (
+    <div className={className}>
+      <div className="flex items-center justify-between mb-1.5 gap-2">
+        <label htmlFor={id} className="lbl !text-[10px]">{label}{req && <span className="text-[#B5893D] dark:text-[#C89D4F] ml-1">*</span>}</label>
+        {right}
+      </div>
+      {children}
+      {(error || hint) && (
+        <div className={cx('mt-1 font-mono text-[10px] tracking-[0.04em]', error ? 'text-[#9A3A22] dark:text-[#E58A6F]' : 'text-[#8C8177] dark:text-[#6E635B]')}>
+          {error ? `! ${error}` : hint}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Numbered form section with a completion tick. */
+export function SectionCard({ code, title, subtitle, complete, children, id, right }) {
+  return (
+    <section id={id} className="panel animate-rise scroll-mt-24">
+      <div className="flex items-start justify-between gap-3 px-6 pt-5 pb-4 border-b border-[#EFEAE1] dark:border-[#261B18]">
+        <div className="flex items-start gap-3">
+          <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 border border-[#DFD5C3] text-[#7A5A22] bg-[#F7F4EC] dark:border-[#4A3728] dark:text-[#C89D4F] dark:bg-[#1E1412]">{code}</span>
+          <div>
+            <h3 className="text-[15px] font-bold tracking-tight text-[#181210] dark:text-[#F4EFE6]">{title}</h3>
+            {subtitle && <p className="text-[12px] text-[#6E655F] dark:text-[#9E9289] mt-0.5">{subtitle}</p>}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {right}
+          <span className={cx('font-mono text-[9px] tracking-[0.14em] uppercase px-2 py-0.5 border flex items-center gap-1',
+            complete ? 'border-[#A3D9C6] bg-[#EFFAF5] text-[#18795B] dark:border-[#1E4638] dark:bg-[#11241E] dark:text-[#4CC39A]' : 'border-[#E4DEC9] text-[#8C8177] dark:border-[#2C201C] dark:text-[#6E635B]')}>
+            {complete ? '✓ Complete' : 'Incomplete'}
+          </span>
+        </div>
+      </div>
+      <div className="p-6">{children}</div>
+    </section>
+  );
+}
+
+const ROLE_TONE = {
+  'Managing Partner': 'border-[#C59B52] bg-[#FBF5E8] text-[#7A5A22] dark:border-[#5C4524] dark:bg-[#1F1610] dark:text-[#C89D4F]',
+  'Technical Admin': 'border-[#C9DCEA] bg-[#F1F6FA] text-[#2D5872] dark:border-[#24384A] dark:bg-[#111A22] dark:text-[#7FB2D4]',
+  'Senior Associate': 'border-[#A3D9C6] bg-[#EFFAF5] text-[#18795B] dark:border-[#1E4638] dark:bg-[#11241E] dark:text-[#4CC39A]',
+  Associate: 'border-[#DED6C6] bg-[#F6F3EC] text-[#5A5048] dark:border-[#3A2B25] dark:bg-[#1A1210] dark:text-[#9E9289]',
+};
+
+export function RoleBadge({ role, short = false, className = '' }) {
+  const code = { 'Managing Partner': 'MP', 'Technical Admin': 'ADM', 'Senior Associate': 'SNR', Associate: 'ASC' }[role];
+  return (
+    <span className={cx('inline-flex items-center gap-1.5 border px-2 py-0.5 font-mono text-[10px] tracking-[0.12em] uppercase whitespace-nowrap', ROLE_TONE[role], className)}>
+      <span className="font-bold">{code}</span>{!short && <span className="opacity-80">· {role}</span>}
+    </span>
+  );
+}
+
+export function LockedBadge({ children = 'Restricted', className = '' }) {
+  return (
+    <span className={cx('inline-flex items-center gap-1.5 border px-2 py-0.5 font-mono text-[9px] tracking-[0.14em] uppercase whitespace-nowrap border-[#E2B4A6] bg-[#FCF1EC] text-[#9A3A22] dark:border-[#5A2A1F] dark:bg-[#24120E] dark:text-[#E58A6F]', className)}>
+      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden><rect x="4" y="11" width="16" height="10" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+      {children}
+    </span>
+  );
+}

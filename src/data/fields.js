@@ -21,27 +21,39 @@ export const waiverPct = (c) => {
   const o = Number(c?.loan?.outstanding), a = Number(c?.ots?.amount);
   return o > 0 && a >= 0 ? (((o - a) / o) * 100).toFixed(1) : '—';
 };
+export const haircutPct = waiverPct;
 
-export const BANKS = ['HDFC Bank Ltd.', 'ICICI Bank Ltd.', 'State Bank of India', 'Axis Bank Ltd.', 'Kotak Mahindra Bank', 'Bajaj Finance Ltd.', 'Tata Capital Ltd.', 'IDFC FIRST Bank', 'Yes Bank Ltd.', 'Aditya Birla Finance'];
-export const LOAN_TYPES = ['Personal Loan', 'Credit Card Dues', 'Business Loan', 'Home Loan Top-up', 'Vehicle Loan', 'Gold Loan', 'Consumer Durable Loan'];
+// ₹ Crore helpers — money is always stored in rupees.
+export const CR = 1e7;
+export const toCr = (n) => (n === '' || n == null || isNaN(n) ? '' : +(Number(n) / CR).toFixed(4));
+export const fromCr = (s) => (s === '' || s == null || isNaN(s) ? '' : Math.round(Number(s) * CR));
+export const inrCr = (n) => (n === '' || n == null || isNaN(n) ? '—' : `₹ ${(Number(n) / CR).toFixed(4)} Cr`);
+
+export const BANKS = ['State Bank of India', 'HDFC Bank Ltd.', 'ICICI Bank Ltd.', 'Axis Bank Ltd.', 'Kotak Mahindra Bank', 'Punjab National Bank', 'Canara Bank', 'Bank of Baroda', 'Union Bank of India', 'Bajaj Finance Ltd.', 'Tata Capital Ltd.', 'IDFC FIRST Bank', 'Yes Bank Ltd.', 'Aditya Birla Finance'];
+export const LOAN_TYPES = ['Term Loan', 'Working Capital', 'Cash Credit', 'Non-Convertible Debentures (NCD)', 'Personal Loan', 'Credit Card Dues', 'Business Loan', 'Home Loan Top-up', 'Vehicle Loan', 'Gold Loan', 'Consumer Durable Loan'];
+export const FORUMS = ['DRT Mumbai-I', 'DRT Mumbai-II', 'DRT Delhi-I', 'DRT Chennai-II', 'DRT Pune', 'DRT Kolkata-I', 'NCLT Mumbai Bench', 'NCLT New Delhi Bench', 'NCLT Bengaluru Bench', 'NCLT Kolkata Bench', 'Pre-Litigation (Lok Adalat)'];
+export const DEPARTMENTS = ['Banking & Restructuring', 'Insolvency & NCLT', 'DRT Litigation', 'Corporate Advisory', 'Retail Debt Resolution', 'Chambers Technology'];
 
 // Single schema for onboarding, update view, diff labels and DOCX generation.
 export const SECTIONS = [
   {
     key: 'client', code: '§ 01', title: 'Client Particulars',
     fields: [
-      { k: 'name', label: 'Client Full Name', req: true, ph: 'As per KYC' },
+      { k: 'name', label: 'Borrower Name', req: true, ph: 'As per KYC / MCA' },
+      { k: 'cin', label: 'CIN', ph: 'U17110MH2011PTC215432', pattern: /^[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$/, upper: true, hint: '21-char MCA Corporate ID (corporates only)' },
       { k: 'pan', label: 'PAN', req: true, ph: 'ABCDE1234F', pattern: /^[A-Z]{5}\d{4}[A-Z]$/, upper: true, hint: '10-char PAN' },
       { k: 'aadhaar', label: 'Aadhaar (Last 4)', ph: '1234', pattern: /^\d{4}$/, hint: 'Masked — last 4 digits only' },
+      { k: 'signatory', label: 'Authorized Signatory', ph: 'Name, Designation' },
       { k: 'phone', label: 'Mobile', req: true, ph: '+91 98XXX XXXXX' },
       { k: 'email', label: 'Email', type: 'email', ph: 'client@domain.in', pattern: /^\S+@\S+\.\S+$/ },
-      { k: 'address', label: 'Residential Address', wide: true, ph: 'Flat, Street, City, PIN' },
+      { k: 'address', label: 'Registered Address', wide: true, ph: 'Flat, Street, City, PIN' },
     ],
   },
   {
     key: 'lender', code: '§ 02', title: 'Lender / Financial Institution',
     fields: [
       { k: 'bank', label: 'Lender Name', req: true, type: 'select', options: BANKS },
+      { k: 'consortium', label: 'Consortium', ph: 'e.g. SBI-led consortium of 4' },
       { k: 'branch', label: 'Branch', req: true, ph: 'Branch, City' },
       { k: 'officer', label: 'Recovery Officer', ph: 'Name' },
       { k: 'officerContact', label: 'Officer Contact', ph: '+91 …' },
@@ -62,9 +74,18 @@ export const SECTIONS = [
     key: 'ots', code: '§ 04', title: 'One-Time Settlement (OTS)',
     fields: [
       { k: 'amount', label: 'Proposed OTS Amount (₹)', req: true, type: 'money' },
+      { k: 'upfront', label: 'Upfront Tranche (₹)', type: 'money' },
       { k: 'tenureMonths', label: 'Tenure (Months)', type: 'number', ph: '6' },
       { k: 'instalments', label: 'No. of Instalments', type: 'number', ph: '3' },
       { k: 'dueDate', label: 'Final Payment Due', type: 'date' },
+    ],
+  },
+  {
+    key: 'legal', code: '§ 05', title: 'Legal Forum',
+    fields: [
+      { k: 'caseRef', label: 'Case Reference ID', ph: 'VCA/REF/…' },
+      { k: 'forum', label: 'DRT / NCLT Bench', type: 'select', options: FORUMS },
+      { k: 'forumCaseNo', label: 'Forum Case No.', ph: 'OA/1234/2026' },
     ],
   },
 ];
@@ -82,10 +103,11 @@ export const formatValue = (path, v) => {
 };
 
 export const emptyCase = () => ({
-  client: { name: '', pan: '', aadhaar: '', phone: '', email: '', address: '' },
-  lender: { bank: '', branch: '', officer: '', officerContact: '' },
+  client: { name: '', cin: '', pan: '', aadhaar: '', signatory: '', phone: '', email: '', address: '' },
+  lender: { bank: '', consortium: '', branch: '', officer: '', officerContact: '' },
   loan: { accountNo: '', type: '', principal: '', outstanding: '', sanctionDate: '', npaDate: '' },
-  ots: { amount: '', tenureMonths: '', instalments: '', dueDate: '' },
+  ots: { amount: '', upfront: '', tenureMonths: '', instalments: '', dueDate: '' },
+  legal: { caseRef: '', forum: '', forumCaseNo: '' },
   notes: '',
 });
 
@@ -101,6 +123,7 @@ export function validateCase(data) {
     }
   }
   if (!errors['ots.amount'] && Number(data.ots.amount) > Number(data.loan.outstanding)) errors['ots.amount'] = 'Exceeds outstanding';
+  if (!errors['ots.upfront'] && data.ots.upfront !== '' && data.ots.upfront != null && Number(data.ots.upfront) > Number(data.ots.amount)) errors['ots.upfront'] = 'Exceeds OTS amount';
   return errors;
 }
 

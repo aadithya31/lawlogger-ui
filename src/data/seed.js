@@ -6,22 +6,36 @@ const SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'; // shared demo secret for see
 const u = (id, name, email, role, extra = {}) => ({
   id, name, email, role, password: PW, totpSecret: SECRET, active: true, status: 'active',
   phone: '+91 98' + String(id.charCodeAt(2) * 1234567).slice(0, 8), empId: 'VCA-' + id.toUpperCase(),
+  barId: 'MAH/' + (1200 + id.charCodeAt(2) * 7) + '/2014', dept: 'Banking & Restructuring',
   createdAt: '2025-01-06T09:00:00.000Z', ...extra,
 });
 
 export const SEED_USERS = [
   u('u01', 'Alexandra Vane', 'alexandra.vane@chancery-restructuring.aura', ROLES.MP),
-  u('u02', 'Rohan Mehta', 'rohan.mehta@chancery-restructuring.aura', ROLES.ADMIN),
-  u('u03', 'Priya Iyer', 'priya.iyer@chancery-restructuring.aura', ROLES.SENIOR),
-  u('u04', 'Karan Shah', 'karan.shah@chancery-restructuring.aura', ROLES.SENIOR),
-  u('u05', 'Ananya Rao', 'ananya.rao@chancery-restructuring.aura', ROLES.ASSOCIATE),
-  u('u06', 'Dev Malhotra', 'dev.malhotra@chancery-restructuring.aura', ROLES.ASSOCIATE),
-  u('u07', 'Vikram Sethi', 'vikram.sethi@chancery-restructuring.aura', ROLES.ASSOCIATE, { active: false }),
+  u('u02', 'Rohan Mehta', 'rohan.mehta@chancery-restructuring.aura', ROLES.ADMIN, { dept: 'Chambers Technology' }),
+  u('u03', 'Priya Iyer', 'priya.iyer@chancery-restructuring.aura', ROLES.SENIOR, { dept: 'DRT Litigation' }),
+  u('u04', 'Karan Shah', 'karan.shah@chancery-restructuring.aura', ROLES.SENIOR, { dept: 'Insolvency & NCLT' }),
+  u('u05', 'Ananya Rao', 'ananya.rao@chancery-restructuring.aura', ROLES.ASSOCIATE, { dept: 'Retail Debt Resolution' }),
+  u('u06', 'Dev Malhotra', 'dev.malhotra@chancery-restructuring.aura', ROLES.ASSOCIATE, { dept: 'DRT Litigation' }),
+  u('u07', 'Vikram Sethi', 'vikram.sethi@chancery-restructuring.aura', ROLES.ASSOCIATE, { active: false, dept: 'Retail Debt Resolution' }),
 ];
 
-const c = (id, caseNo, client, lender, loan, ots, team, status = 'ACTIVE', updatedAt = '2026-10-10T11:20:00.000Z') => ({
-  id, caseNo, client, lender, loan, ots, team, status, notes: '', createdAt: '2026-08-01T10:00:00.000Z', updatedAt,
-});
+const FORUM_BY_CITY = { Pune: 'DRT Pune', Gurugram: 'DRT Delhi-I', Bengaluru: 'NCLT Bengaluru Bench', Chennai: 'DRT Chennai-II', Kolkata: 'DRT Kolkata-I', Ludhiana: 'Pre-Litigation (Lok Adalat)' };
+
+// Backfills the corporate / legal fields added in schema v2 so every seed case is complete.
+const c = (id, caseNo, client, lender, loan, ots, team, status = 'ACTIVE', updatedAt = '2026-10-10T11:20:00.000Z') => {
+  const city = Object.keys(FORUM_BY_CITY).find((k) => lender.branch.includes(k));
+  const seq = caseNo.slice(-4);
+  return {
+    id, caseNo,
+    client: { cin: '', signatory: `${client.name}, Borrower`, ...client },
+    lender: { consortium: '', ...lender },
+    loan,
+    ots: { upfront: Math.round(ots.amount * 0.25), ...ots },
+    legal: { caseRef: `VCA/REF/2026/${seq}`, forum: FORUM_BY_CITY[city] || 'DRT Mumbai-I', forumCaseNo: `OA/${Number(seq) * 7}/2026` },
+    team, status, notes: '', docs: [], createdAt: '2026-08-01T10:00:00.000Z', updatedAt,
+  };
+};
 
 export const SEED_CASES = [
   c('c01', 'VCA/OTS/2026/0142',
@@ -60,6 +74,12 @@ export const SEED_CASES = [
     { accountNo: 'TCFLDH0099123', type: 'Vehicle Loan', principal: 980000, outstanding: 1150000, npaDate: '2025-12-31', sanctionDate: '2022-10-03' },
     { amount: 720000, tenureMonths: 6, instalments: 3, dueDate: '2027-01-20' },
     { seniorIds: [], associateIds: [] }),
+  c('c07', 'VCA/OTS/2026/0189',
+    { name: 'Shrinath Polyfab Pvt. Ltd.', cin: 'U17110MH2011PTC215432', pan: 'AAKCS4471R', aadhaar: '', signatory: 'Mr. Hemant Shrinath, Managing Director', phone: '+91 22 4970 1180', email: 'legal@shrinathpolyfab.in', address: 'Plot C-17, MIDC Tarapur, Boisar, Palghar 401506' },
+    { bank: 'State Bank of India', consortium: 'SBI-led consortium of 4 (SBI, PNB, Canara, BoB)', branch: 'SAMB-II, Mumbai', officer: 'Rajesh Kulkarni, AGM', officerContact: '+91 22 2274 0221' },
+    { accountNo: '38812004567', type: 'Term Loan', principal: 486000000, outstanding: 612500000, npaDate: '2025-06-30', sanctionDate: '2018-03-22' },
+    { amount: 398000000, upfront: 99500000, tenureMonths: 12, instalments: 4, dueDate: '2027-09-30' },
+    { seniorIds: ['u04'], associateIds: ['u06'] }),
 ];
 
 export const SEED_REQUESTS = [
@@ -87,7 +107,7 @@ export const seedAudit = () => [
   log('a04', 2880, 'u02', 'Rohan Mehta', ROLES.ADMIN, 'USER_DEACTIVATED', '', '', 'SUCCESS', 'Vikram Sethi access revoked'),
   log('a05', 1500, 'u07', 'Vikram Sethi', ROLES.ASSOCIATE, 'LOGIN_BLOCKED', '', '', 'DENIED', 'Account deactivated'),
   log('a06', 980, 'u05', 'Ananya Rao', ROLES.ASSOCIATE, 'EDIT_SUBMITTED', 'Arjun Thakur', 'VCA/OTS/2026/0157', 'PENDING', '2 field(s) changed — routed for approval'),
-  log('a07', 420, 'u03', 'Priya Iyer', ROLES.SENIOR, 'DOCX_DOWNLOAD', 'Meera Kulkarni', 'VCA/OTS/2026/0142', 'ALERTED', 'Settlement Proposal downloaded'),
+  log('a07', 420, 'u03', 'Priya Iyer', ROLES.SENIOR, 'DOCUMENT_DOWNLOAD', 'Meera Kulkarni', 'VCA/OTS/2026/0142', 'ALERTED', 'Settlement Proposal downloaded'),
   log('a08', 160, 'u04', 'Karan Shah', ROLES.SENIOR, 'ASSIGN_REQUEST', 'Lakshmi Narayanan', 'VCA/OTS/2026/0171', 'PENDING', 'Requested Ananya Rao'),
   log('a09', 35, 'u06', 'Dev Malhotra', ROLES.ASSOCIATE, 'MFA_FAILED', '', '', 'FAILED', 'Invalid TOTP code'),
 ];
@@ -96,7 +116,7 @@ export const EVENT_TYPES = [
   { key: 'LOGIN', group: 'Access', label: 'Successful login', desc: 'Credentials accepted at the gateway' },
   { key: 'LOGIN_BLOCKED', group: 'Access', label: 'Blocked / failed login', desc: 'Wrong password or deactivated account' },
   { key: 'MFA_FAILED', group: 'Access', label: 'MFA challenge failed', desc: 'Invalid TOTP code entered' },
-  { key: 'SIGNUP', group: 'Access', label: 'New signatory enrolled', desc: 'Sign-up awaiting activation' },
+  { key: 'USER_ONBOARDED', group: 'Access', label: 'New signatory onboarded', desc: 'Sign-up with MFA awaiting activation' },
   { key: 'CASE_CREATED', group: 'Cases', label: 'Client onboarded', desc: 'New case & loan record created' },
   { key: 'CASE_EDITED', group: 'Cases', label: 'Case edited directly', desc: 'Senior/MP/Admin direct update' },
   { key: 'CASE_FINALIZED', group: 'Cases', label: 'Case finalized', desc: 'Settlement terms locked' },
@@ -108,8 +128,8 @@ export const EVENT_TYPES = [
   { key: 'APPROVAL_DECISION', group: 'Governance', label: 'Approval decided', desc: 'Request approved or rejected' },
   { key: 'DELETE_REQUEST', group: 'Governance', label: 'Deletion requested', desc: 'Technical Admin delete request' },
   { key: 'RECORD_DELETED', group: 'Governance', label: 'Record deleted', desc: 'Deletion executed after approval' },
-  { key: 'DOCX_DOWNLOAD', group: 'Governance', label: 'Document downloaded', desc: 'Always alerts Managing Partner (locked)', locked: true },
+  { key: 'DOCUMENT_DOWNLOAD', group: 'Governance', label: 'Document downloaded', desc: 'Always alerts Managing Partner (locked)', locked: true },
 ];
 
 export const defaultPrefs = () =>
-  Object.fromEntries(EVENT_TYPES.map((e) => [e.key, ['DOCX_DOWNLOAD', 'LOGIN_BLOCKED', 'DELETE_REQUEST', 'EDIT_SUBMITTED', 'ASSIGN_REQUEST', 'USER_DEACTIVATED'].includes(e.key)]));
+  Object.fromEntries(EVENT_TYPES.map((e) => [e.key, ['DOCUMENT_DOWNLOAD', 'LOGIN_BLOCKED', 'DELETE_REQUEST', 'EDIT_SUBMITTED', 'ASSIGN_REQUEST', 'USER_DEACTIVATED', 'USER_ONBOARDED'].includes(e.key)]));
