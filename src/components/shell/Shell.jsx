@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Bell, FilePlus2, FolderSearch, Gavel, House, Inbox, LogOut, Moon, ScrollText, SlidersHorizontal, Sun, Users } from 'lucide-react';
+import { Bell, FilePlus2, FileText, FolderSearch, Gavel, House, Inbox, LogOut, Moon, ScrollText, SlidersHorizontal, Sun, Users } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeContext';
 import { useAuth } from '../../context/AuthAndRBACContext';
 import { ROLE_CODE } from '../../lib/rbac';
@@ -121,10 +121,11 @@ const NAV = [
   { to: '/home', label: "What's on your Mind", icon: House, code: '00' },
   { to: '/onboard', label: 'Onboard Client', icon: FilePlus2, code: '01', perm: 'case.create' },
   { to: '/cases', label: 'Cases & Settlements', icon: FolderSearch, code: '02' },
-  { to: '/users', label: 'Manage Users', icon: Users, code: '03', perm: 'users.manage' },
-  { to: '/requests', label: 'Requests & Approvals', icon: Inbox, code: '04', perm: 'requests.view', badge: true },
-  { to: '/audit', label: 'Audit Logger', icon: ScrollText, code: '05', perm: 'audit.view' },
-  { to: '/notifications', label: 'Notification Console', icon: SlidersHorizontal, code: '06', perm: 'notifications.console' },
+  { to: '/docx', label: 'DOCX Previewer', icon: FileText, code: '03' },
+  { to: '/users', label: 'Manage Users', icon: Users, code: '04', perm: 'users.manage' },
+  { to: '/requests', label: 'Requests & Approvals', icon: Inbox, code: '05', perm: 'requests.view', badge: true },
+  { to: '/audit', label: 'Audit Logger', icon: ScrollText, code: '06', perm: 'audit.view' },
+  { to: '/notifications', label: 'Notification Console', icon: SlidersHorizontal, code: '07', perm: 'notifications.console' },
 ];
 
 function SideNav() {

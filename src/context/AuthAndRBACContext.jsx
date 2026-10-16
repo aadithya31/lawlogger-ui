@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { SEED_CASES, SEED_REQUESTS, SEED_USERS, seedAudit, defaultPrefs, EVENT_TYPES } from '../data/seed';
+import { SEED_CASES, SEED_REQUESTS, SEED_USERS, seedAudit, defaultPrefs, defaultChannelPrefs, EVENT_TYPES } from '../data/seed';
 import { applyChanges, diffCase } from '../data/fields';
 import { can, canDecide, ROLES } from '../lib/rbac';
 import { verifyTotp } from '../lib/totp';
@@ -16,17 +16,23 @@ const freshDb = () => ({
   requests: SEED_REQUESTS,
   audit: seedAudit(),
   notifications: [
-    { id: 'n01', userId: 'u01', ts: new Date(Date.now() - 420 * 60000).toISOString(), priority: 'HIGH', title: 'Document downloaded', body: 'Priya Iyer downloaded Settlement Proposal — VCA/OTS/2026/0142', read: false },
-    { id: 'n02', userId: 'u01', ts: new Date(Date.now() - 160 * 60000).toISOString(), priority: 'NORMAL', title: 'Approval required', body: 'Karan Shah requested Associate assignment — VCA/OTS/2026/0171', read: false },
+    { id: 'n01', userId: 'u01', ts: new Date(Date.now() - 420 * 60000).toISOString(), priority: 'HIGH', title: 'SECURITY ALERT · DOCUMENT DOWNLOADED', body: 'Priya Iyer downloaded VCA_OTS_2026_0142_OTS_Sanction.docx — VCA/OTS/2026/0142', channels: ['IN-APP', 'EMAIL', 'AUDIO'], read: false },
+    { id: 'n02', userId: 'u01', ts: new Date(Date.now() - 160 * 60000).toISOString(), priority: 'NORMAL', title: 'Senior Associate Team Assignment Requested', body: 'Karan Shah requested Associate Ananya Rao — VCA/OTS/2026/0171', channels: ['IN-APP', 'EMAIL'], read: false },
+    { id: 'n03', userId: 'u01', ts: new Date(Date.now() - 95 * 60000).toISOString(), priority: 'HIGH', title: 'Technical Admin Record Deletion Requested', body: 'Rohan Mehta initiated record deletion — VCA/OTS/2026/0184', channels: ['IN-APP', 'EMAIL', 'AUDIO'], read: false },
   ],
   prefs: {},
+  channelPrefs: {},
   caseSeq: 190,
 });
 
 const load = () => {
   try {
     const raw = localStorage.getItem(DB_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (!parsed.channelPrefs) parsed.channelPrefs = {};
+      return parsed;
+    }
   } catch { /* fall through */ }
   return freshDb();
 };
@@ -38,18 +44,44 @@ EVENT_LABEL.MFA_VERIFIED = 'MFA verified';
 function withAudit(db, entry) {
   const log = { id: uid('a'), ts: now(), status: 'SUCCESS', clientName: '', caseNo: '', detail: '', ...entry };
   const notifs = [];
+  const effectiveKey = entry.action === 'CASE_EDITED' ? 'CASE_FINALIZED' : entry.action;
+
   for (const r of db.users) {
     if (!r.active || (r.role !== ROLES.MP && r.role !== ROLES.ADMIN)) continue;
-    const prefs = db.prefs[r.id] || defaultPrefs();
+    const prefs = db.prefs?.[r.id] || defaultPrefs();
+    const chMap = db.channelPrefs?.[r.id] || defaultChannelPrefs();
+    const ch = chMap[effectiveKey] || chMap[entry.action] || { inApp: true, email: false, audioBanner: false };
     const forcedDocx = entry.action === 'DOCUMENT_DOWNLOAD' && r.role === ROLES.MP;
-    if (forcedDocx || (r.id !== entry.actorId && prefs[entry.action])) {
+    const masterEnabled = forcedDocx || Boolean(prefs[effectiveKey] ?? prefs[entry.action]);
+    const anyChannel = forcedDocx || ch.inApp || ch.email || ch.audioBanner;
+
+    if (masterEnabled && anyChannel) {
+      const activeChannels = [];
+      if (forcedDocx || ch.inApp) activeChannels.push('IN-APP');
+      if (forcedDocx || ch.email) activeChannels.push('EMAIL');
+      if (forcedDocx || ch.audioBanner) activeChannels.push('AUDIO');
+
+      const isHighPriority =
+        forcedDocx ||
+        ch.audioBanner ||
+        entry.action === 'DELETE_REQUEST' ||
+        entry.action === 'LOGIN_BLOCKED' ||
+        entry.action === 'USER_DEACTIVATED';
+
       notifs.push({
-        id: uid('n'), userId: r.id, ts: log.ts, read: false,
-        priority: forcedDocx || entry.action === 'DELETE_REQUEST' || entry.action === 'LOGIN_BLOCKED' ? 'HIGH' : 'NORMAL',
-        title: forcedDocx ? 'SECURITY ALERT' : EVENT_LABEL[entry.action] || entry.action,
+        id: uid('n'),
+        userId: r.id,
+        ts: log.ts,
+        read: false,
+        channels: activeChannels,
+        SuppressInAppToast: !forcedDocx && !ch.inApp && !ch.audioBanner,
+        priority: isHighPriority ? 'HIGH' : 'NORMAL',
+        title: forcedDocx
+          ? 'SECURITY ALERT · MANAGING DIRECTOR / MP'
+          : EVENT_LABEL[effectiveKey] || EVENT_LABEL[entry.action] || entry.action,
         body: forcedDocx
-          ? `Document ${entry.fileName} downloaded by ${entry.actorName} (${entry.role})${log.caseNo ? ' — ' + log.caseNo : ''}`
-          : `${entry.actorName} · ${log.detail}${log.caseNo ? ' — ' + log.caseNo : ''}`,
+          ? `SECURITY ALERT: Document ${entry.fileName} downloaded by ${entry.actorName} (${entry.role})${log.caseNo ? ' — ' + log.caseNo : ''}`
+          : `${entry.actorName} · ${log.detail}${log.caseNo ? ' — ' + log.caseNo : ''} [${activeChannels.join(' + ')}]`,
       });
     }
   }
@@ -96,7 +128,9 @@ export function AuthAndRBACProvider({ children }) {
     for (const n of db.notifications) {
       if (seenRef.current.has(n.id)) continue;
       seenRef.current.add(n.id);
-      if (user && n.userId === user.id) toast({ title: n.title, body: n.body, priority: n.priority, kind: 'alert' });
+      if (user && n.userId === user.id && !n.SuppressInAppToast) {
+        toast({ title: n.title, body: n.body, priority: n.priority, kind: 'alert' });
+      }
     }
   }, [db.notifications, user, toast]);
 
@@ -138,12 +172,12 @@ export function AuthAndRBACProvider({ children }) {
   const signup = useCallback((details) => {
     const d = dbRef.current;
     if (d.users.some((x) => x.email.toLowerCase() === details.email.toLowerCase())) return { ok: false, error: 'EXISTS' };
-    const nu = { id: uid('u'), empId: details.barId, ...details, active: false, status: 'pending', createdAt: now() };
+    const nu = { id: uid('u'), empId: details.barId, ...details, active: true, status: 'active', createdAt: now() };
     const reqId = uid('r');
     let next = { ...d, users: [...d.users, nu] };
-    next = { ...next, requests: [{ id: reqId, type: 'ACTIVATION', status: 'PENDING', requesterId: nu.id, createdAt: now(), summary: `New ${nu.role} enrolment with MFA bound`, payload: { userId: nu.id } }, ...next.requests] };
-    commit(withAudit(next, { actorId: nu.id, actorName: nu.name, role: nu.role, action: 'USER_ONBOARDED', status: 'PENDING', detail: `${nu.dept || 'Chambers'} · TOTP bound — awaiting activation` }));
-    return { ok: true, requestId: reqId, userId: nu.id };
+    next = { ...next, requests: [{ id: reqId, type: 'ACTIVATION', status: 'APPROVED', requesterId: nu.id, decidedBy: 'u01', decidedAt: now(), createdAt: now(), summary: `New ${nu.role} enrolment with MFA bound`, payload: { userId: nu.id } }, ...next.requests] };
+    commit(withAudit(next, { actorId: nu.id, actorName: nu.name, role: nu.role, action: 'USER_ONBOARDED', status: 'SUCCESS', detail: `${nu.dept || 'Chambers'} · TOTP bound & enrolled in directory` }));
+    return { ok: true, requestId: reqId, userId: nu.id, user: nu };
   }, [commit]);
 
   const impersonate = useCallback((userId) => {
@@ -193,16 +227,17 @@ export function AuthAndRBACProvider({ children }) {
     const meta = { clientName: c.client.name, caseNo: c.caseNo };
 
     if (can(role, 'case.editViaApproval')) {
-      const req = { id: uid('r'), type: 'EDIT', status: 'PENDING', requesterId: user.id, caseId, createdAt: now(), summary: summary || 'Field updates', changes, finalize };
+      const req = { id: uid('r'), type: 'EDIT', status: 'PENDING', requesterId: user.id, caseId, createdAt: now(), summary: summary || 'Settlement terms & OTS field revision', changes, finalize };
       const cases = d.cases.map((x) => (x.id === caseId ? { ...x, status: 'PENDING_APPROVAL' } : x));
-      commit(withAudit({ ...d, cases, requests: [req, ...d.requests] }, { ...actor(), action: 'EDIT_SUBMITTED', status: 'PENDING', ...meta, detail: `${changes.length} field(s) changed — routed for approval` }));
-      return { ok: true, pending: true };
+      commit(withAudit({ ...d, cases, requests: [req, ...d.requests] }, { ...actor(), action: 'EDIT_SUBMITTED', status: 'PENDING', ...meta, changes, payload: { requestId: req.id, finalize, summary: req.summary }, detail: `${changes.length} field(s) changed — routed for approval (${req.id})` }));
+      return { ok: true, pending: true, requestId: req.id };
     }
     if (!can(role, 'case.editDirect')) return { ok: false };
-    const updated = { ...applyChanges(c, changes), status: finalize ? 'FINALIZED' : c.status === 'FINALIZED' ? 'FINALIZED' : 'ACTIVE', updatedAt: now() };
+    const nextStatus = finalize ? 'FINALIZED' : (edited.status || (c.status === 'FINALIZED' ? 'FINALIZED' : 'ACTIVE'));
+    const updated = { ...applyChanges(c, changes), status: nextStatus, updatedAt: now() };
     let next = { ...d, cases: d.cases.map((x) => (x.id === caseId ? updated : x)) };
-    if (changes.length) next = withAudit(next, { ...actor(), action: 'CASE_EDITED', ...meta, detail: `${changes.length} field(s): ${changes.map((x) => x.label).slice(0, 3).join(', ')}` });
-    if (finalize) next = withAudit(next, { ...actor(), action: 'CASE_FINALIZED', ...meta, detail: 'Settlement terms finalized' });
+    if (changes.length) next = withAudit(next, { ...actor(), action: 'CASE_EDITED', ...meta, changes, payload: { finalize, status: nextStatus }, detail: `${changes.length} field(s): ${changes.map((x) => x.label).slice(0, 3).join(', ')}` });
+    if (finalize) next = withAudit(next, { ...actor(), action: 'CASE_FINALIZED', ...meta, changes, payload: { status: 'FINALIZED', otsAmount: updated.ots?.amount }, detail: 'Settlement terms finalized & notification pushed' });
     commit(next);
     return { ok: true };
   }, [commit, role, user]);
@@ -213,8 +248,8 @@ export function AuthAndRBACProvider({ children }) {
     const c = d.cases.find((x) => x.id === caseId);
     const a = d.users.find((x) => x.id === associateId);
     const req = { id: uid('r'), type: 'ASSIGN', status: 'PENDING', requesterId: user.id, caseId, createdAt: now(), summary: note || 'Associate support requested', payload: { associateId } };
-    commit(withAudit({ ...d, requests: [req, ...d.requests] }, { ...actor(), action: 'ASSIGN_REQUEST', status: 'PENDING', clientName: c.client.name, caseNo: c.caseNo, detail: `Requested ${a?.name}` }));
-    return { ok: true };
+    commit(withAudit({ ...d, requests: [req, ...d.requests] }, { ...actor(), action: 'ASSIGN_REQUEST', status: 'PENDING', clientName: c.client.name, caseNo: c.caseNo, payload: { requestId: req.id, associateId, associateName: a?.name, note }, detail: `Requested ${a?.name} for pool assignment` }));
+    return { ok: true, requestId: req.id };
   }, [commit, role, user]);
 
   const setTeamMember = useCallback((caseId, userId, kind, add) => {
@@ -225,7 +260,7 @@ export function AuthAndRBACProvider({ children }) {
     const list = add ? [...new Set([...c.team[key], userId])] : c.team[key].filter((x) => x !== userId);
     const cases = d.cases.map((x) => (x.id === caseId ? { ...x, team: { ...x.team, [key]: list }, updatedAt: now() } : x));
     const who = d.users.find((x) => x.id === userId)?.name;
-    commit(withAudit({ ...d, cases }, { ...actor(), action: 'TEAM_CHANGED', clientName: c.client.name, caseNo: c.caseNo, detail: `${add ? 'Assigned' : 'Removed'} ${who}` }));
+    commit(withAudit({ ...d, cases }, { ...actor(), action: 'TEAM_CHANGED', clientName: c.client.name, caseNo: c.caseNo, payload: { targetUserId: userId, targetName: who, poolTier: kind, operation: add ? 'ADD' : 'REMOVE' }, detail: `${add ? 'Assigned' : 'Removed'} ${who}` }));
   }, [commit, role, user]);
 
   const requestDelete = useCallback((caseId, reason) => {
@@ -233,9 +268,9 @@ export function AuthAndRBACProvider({ children }) {
     const d = dbRef.current;
     const c = d.cases.find((x) => x.id === caseId);
     if (d.requests.some((r) => r.type === 'DELETE' && r.caseId === caseId && r.status === 'PENDING')) return { ok: false, error: 'DUPLICATE' };
-    const req = { id: uid('r'), type: 'DELETE', status: 'PENDING', requesterId: user.id, caseId, createdAt: now(), summary: reason || 'Record deletion requested' };
-    commit(withAudit({ ...d, requests: [req, ...d.requests] }, { ...actor(), action: 'DELETE_REQUEST', status: 'PENDING', clientName: c.client.name, caseNo: c.caseNo, detail: 'Awaiting Managing Partner approval' }));
-    return { ok: true };
+    const req = { id: uid('r'), type: 'DELETE', status: 'PENDING', requesterId: user.id, caseId, createdAt: now(), summary: reason || 'Record deletion requested', payload: { reason: reason || 'Record deletion requested' } };
+    commit(withAudit({ ...d, requests: [req, ...d.requests] }, { ...actor(), action: 'DELETE_REQUEST', status: 'PENDING', clientName: c.client.name, caseNo: c.caseNo, payload: { requestId: req.id, caseId, caseNo: c.caseNo, reason: req.summary }, detail: 'Awaiting Managing Partner approval' }));
+    return { ok: true, requestId: req.id };
   }, [commit, role, user]);
 
   /* ---------------- Approvals ---------------- */
@@ -243,9 +278,9 @@ export function AuthAndRBACProvider({ children }) {
   const decide = useCallback((requestId, approve, comment = '') => {
     const d = dbRef.current;
     const r = d.requests.find((x) => x.id === requestId);
-    if (!r || r.status !== 'PENDING' || !canDecide(role, r)) return { ok: false };
+    const c = r?.caseId ? d.cases.find((x) => x.id === r.caseId) : null;
+    if (!r || r.status !== 'PENDING' || !canDecide(role, r, c, user?.id)) return { ok: false };
     let next = { ...d, requests: d.requests.map((x) => (x.id === requestId ? { ...x, status: approve ? 'APPROVED' : 'REJECTED', decidedBy: user.id, decidedAt: now(), comment } : x)) };
-    const c = r.caseId ? d.cases.find((x) => x.id === r.caseId) : null;
     const meta = c ? { clientName: c.client.name, caseNo: c.caseNo } : {};
 
     if (r.type === 'EDIT' && c) {
@@ -267,9 +302,36 @@ export function AuthAndRBACProvider({ children }) {
       next.users = next.users.map((x) => (x.id === r.payload.userId ? { ...x, status: 'rejected' } : x));
     }
 
-    next = withAudit(next, { ...actor(), action: 'APPROVAL_DECISION', status: approve ? 'APPROVED' : 'REJECTED', ...meta, detail: `${r.type} request ${approve ? 'approved' : 'rejected'}${comment ? ' — “' + comment + '”' : ''}` });
-    if (r.type === 'DELETE' && approve) next = withAudit(next, { ...actor(), action: 'RECORD_DELETED', ...meta, detail: 'Record purged after MP approval' });
-    next.notifications = [{ id: uid('n'), userId: r.requesterId, ts: now(), read: false, priority: 'NORMAL', title: `Request ${approve ? 'approved' : 'rejected'}`, body: `${r.type} · ${c?.caseNo || ''} by ${user.name}` }, ...next.notifications];
+    next = withAudit(next, {
+      ...actor(),
+      action: 'APPROVAL_DECISION',
+      status: approve ? 'APPROVED' : 'REJECTED',
+      ...meta,
+      changes: r.changes,
+      payload: { requestId: r.id, requestType: r.type, decision: approve ? 'APPROVED' : 'REJECTED', comment },
+      detail: `${r.type} request ${approve ? 'approved' : 'rejected'}${comment ? ' — “' + comment + '”' : ''}`,
+    });
+    if (r.type === 'DELETE' && approve) {
+      next = withAudit(next, {
+        ...actor(),
+        action: 'RECORD_DELETED',
+        ...meta,
+        payload: { requestId: r.id, deletedCaseNo: c?.caseNo, reason: r.summary },
+        detail: 'Record purged after MP approval',
+      });
+    }
+    next.notifications = [
+      {
+        id: uid('n'),
+        userId: r.requesterId,
+        ts: now(),
+        read: false,
+        priority: r.type === 'DELETE' ? 'HIGH' : 'NORMAL',
+        title: `Request ${approve ? 'APPROVED' : 'REJECTED'}`,
+        body: `${r.type} · ${c?.caseNo || ''} decided by ${user.name}${comment ? ` (“${comment}”)` : ''}`,
+      },
+      ...next.notifications,
+    ];
     commit(next);
     return { ok: true };
   }, [commit, role, user]);
@@ -281,7 +343,13 @@ export function AuthAndRBACProvider({ children }) {
     const d = dbRef.current;
     const t = d.users.find((x) => x.id === userId);
     const users = d.users.map((x) => (x.id === userId ? { ...x, active, status: active ? 'active' : x.status } : x));
-    commit(withAudit({ ...d, users }, { ...actor(), action: 'USER_DEACTIVATED', status: active ? 'REACTIVATED' : 'DEACTIVATED', detail: `${t.name} ${active ? 'reactivated' : 'access revoked'}` }));
+    commit(withAudit({ ...d, users }, {
+      ...actor(),
+      action: 'USER_DEACTIVATED',
+      status: active ? 'REACTIVATED' : 'DEACTIVATED',
+      payload: { targetUserId: userId, targetName: t?.name, targetRole: t?.role, active },
+      detail: `${t.name} ${active ? 'reactivated' : 'access revoked'}`,
+    }));
   }, [commit, role, user]);
 
   const setUserRole = useCallback((userId, newRole) => {
@@ -289,7 +357,12 @@ export function AuthAndRBACProvider({ children }) {
     const d = dbRef.current;
     const t = d.users.find((x) => x.id === userId);
     const users = d.users.map((x) => (x.id === userId ? { ...x, role: newRole } : x));
-    commit(withAudit({ ...d, users }, { ...actor(), action: 'ROLE_CHANGED', detail: `${t.name}: ${t.role} → ${newRole}` }));
+    commit(withAudit({ ...d, users }, {
+      ...actor(),
+      action: 'ROLE_CHANGED',
+      payload: { targetUserId: userId, targetName: t?.name, fromRole: t?.role, toRole: newRole },
+      detail: `${t.name}: ${t.role} → ${newRole}`,
+    }));
   }, [commit, role, user]);
 
   /* ---------------- Documents & notifications ---------------- */
@@ -297,23 +370,94 @@ export function AuthAndRBACProvider({ children }) {
   const logDownload = useCallback((caseId, fileName) => {
     const d = dbRef.current;
     const c = d.cases.find((x) => x.id === caseId);
-    const next = withAudit(d, { ...actor(), action: 'DOCUMENT_DOWNLOAD', fileName, status: 'ALERTED', clientName: c?.client.name || '', caseNo: c?.caseNo || '', detail: `${fileName} downloaded` });
+    const next = withAudit(d, {
+      ...actor(),
+      action: 'DOCUMENT_DOWNLOAD',
+      fileName,
+      status: 'ALERTED',
+      clientName: c?.client.name || '',
+      caseNo: c?.caseNo || '',
+      payload: { fileName, caseNo: c?.caseNo || '', mandatoryMpAlert: true },
+      detail: `SECURITY ALERT: Document ${fileName} downloaded by ${user?.name} (${role})`,
+    });
     // The explicit toast below replaces the auto-toast for any notification addressed to the current user.
     for (const n of next.notifications) if (n.userId === user?.id) seenRef.current.add(n.id);
     commit(next);
-    toast({ kind: 'security', priority: 'HIGH', title: 'SECURITY ALERT', body: `Document ${fileName} downloaded by ${user?.name} (${role}). Managing Partner notified.` });
+    toast({
+      kind: 'security',
+      priority: 'HIGH',
+      title: 'SECURITY ALERT · MANAGING PARTNER NOTIFIED',
+      body: `SECURITY ALERT: Document ${fileName} downloaded by ${user?.name} (${role})`,
+    });
   }, [commit, role, user, toast]);
 
   const prefs = (user && db.prefs[user.id]) || defaultPrefs();
+  const channelPrefs = (user && db.channelPrefs?.[user.id]) || defaultChannelPrefs();
+
   const setPref = useCallback((key, value) => {
+    if (!user) return;
     const d = dbRef.current;
     const cur = d.prefs[user.id] || defaultPrefs();
-    commit({ ...d, prefs: { ...d.prefs, [user.id]: { ...cur, [key]: value } } });
+    const curCh = d.channelPrefs?.[user.id] || defaultChannelPrefs();
+    const isLocked = key === 'DOCUMENT_DOWNLOAD' && user.role === ROLES.MP;
+    const nextVal = isLocked ? true : value;
+    const nextChForKey = nextVal
+      ? { inApp: true, email: curCh[key]?.email ?? true, audioBanner: curCh[key]?.audioBanner ?? false }
+      : { inApp: false, email: false, audioBanner: false };
+    commit({
+      ...d,
+      prefs: { ...d.prefs, [user.id]: { ...cur, [key]: nextVal } },
+      channelPrefs: { ...(d.channelPrefs || {}), [user.id]: { ...curCh, [key]: nextChForKey } },
+    });
   }, [commit, user]);
-  const setAllPrefs = useCallback((value) => {
+
+  const setChannelPref = useCallback((key, channel, value) => {
+    if (!user) return;
     const d = dbRef.current;
-    const all = Object.fromEntries(EVENT_TYPES.map((e) => [e.key, e.locked ? true : value]));
-    commit({ ...d, prefs: { ...d.prefs, [user.id]: all } });
+    const cur = d.prefs[user.id] || defaultPrefs();
+    const curCh = d.channelPrefs?.[user.id] || defaultChannelPrefs();
+    const isLocked = key === 'DOCUMENT_DOWNLOAD' && user.role === ROLES.MP && channel === 'inApp';
+    const nextVal = isLocked ? true : value;
+    const updatedKeyCh = { ...(curCh[key] || { inApp: true, email: false, audioBanner: false }), [channel]: nextVal };
+    const anyOn = Boolean(updatedKeyCh.inApp || updatedKeyCh.email || updatedKeyCh.audioBanner);
+    commit({
+      ...d,
+      prefs: { ...d.prefs, [user.id]: { ...cur, [key]: (key === 'DOCUMENT_DOWNLOAD' && user.role === ROLES.MP) ? true : anyOn } },
+      channelPrefs: { ...(d.channelPrefs || {}), [user.id]: { ...curCh, [key]: updatedKeyCh } },
+    });
+  }, [commit, user]);
+
+  const setAllPrefs = useCallback((value) => {
+    if (!user) return;
+    const d = dbRef.current;
+    const all = Object.fromEntries(EVENT_TYPES.map((e) => [e.key, (e.locked && user.role === ROLES.MP) ? true : value]));
+    const allCh = Object.fromEntries(EVENT_TYPES.map((e) => {
+      const locked = e.locked && user.role === ROLES.MP;
+      const v = locked ? true : value;
+      return [e.key, { inApp: v, email: v, audioBanner: locked ? true : false }];
+    }));
+    commit({
+      ...d,
+      prefs: { ...d.prefs, [user.id]: all },
+      channelPrefs: { ...(d.channelPrefs || {}), [user.id]: allCh },
+    });
+  }, [commit, user]);
+
+  const triggerTestNotification = useCallback((eventKey) => {
+    if (!user) return;
+    const d = dbRef.current;
+    const sampleCase = d.cases.find((c) => c.status !== 'DELETED') || d.cases[0];
+    const next = withAudit(d, {
+      ...actor(),
+      action: eventKey,
+      fileName: eventKey === 'DOCUMENT_DOWNLOAD' ? 'VCA_OTS_2026_0142_Test_Instrument.docx' : undefined,
+      clientName: sampleCase?.client?.name || 'Meera Kulkarni',
+      caseNo: sampleCase?.caseNo || 'VCA/OTS/2026/0142',
+      status: eventKey === 'DOCUMENT_DOWNLOAD' ? 'ALERTED' : 'SUCCESS',
+      payload: { simulatedDispatch: true, triggerKey: eventKey, actor: user.email },
+      detail: `Live trigger test dispatched from Notification Console (${eventKey})`,
+    });
+    commit(next);
   }, [commit, user]);
 
   const myNotifications = useMemo(() => (user ? db.notifications.filter((n) => n.userId === user.id) : []), [db.notifications, user]);
@@ -322,7 +466,14 @@ export function AuthAndRBACProvider({ children }) {
     commit({ ...d, notifications: d.notifications.map((n) => (n.userId === user.id ? { ...n, read: true } : n)) });
   }, [commit, user]);
 
-  const pendingForMe = useMemo(() => (user ? db.requests.filter((r) => r.status === 'PENDING' && canDecide(role, r)) : []), [db.requests, user, role]);
+  const pendingForMe = useMemo(() => {
+    if (!user) return [];
+    return db.requests.filter((r) => {
+      if (r.status !== 'PENDING') return false;
+      const c = r.caseId ? db.cases.find((x) => x.id === r.caseId) : null;
+      return canDecide(role, r, c, user.id);
+    });
+  }, [db.requests, db.cases, user, role]);
 
   const resetDemo = useCallback(() => {
     localStorage.removeItem(DB_KEY);
@@ -337,7 +488,7 @@ export function AuthAndRBACProvider({ children }) {
     login, verifyMfa, logout, signup, impersonate, flash, setFlash,
     visibleCases, createCase, updateCase, requestAssociate, setTeamMember, requestDelete,
     decide, pendingForMe, setUserActive, setUserRole,
-    logDownload, prefs, setPref, setAllPrefs, myNotifications, markAllRead,
+    logDownload, prefs, channelPrefs, setPref, setChannelPref, setAllPrefs, triggerTestNotification, myNotifications, markAllRead,
     toasts, toast, dismissToast, resetDemo,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -134,13 +134,37 @@ export function diffCase(before, after) {
       const a = before[s.key]?.[f.k] ?? '', b = after[s.key]?.[f.k] ?? '';
       if (String(a) !== String(b)) changes.push({ path: `${s.key}.${f.k}`, label: f.label, from: a, to: b });
     }
-  if ((before.notes || '') !== (after.notes || '')) changes.push({ path: 'notes', label: 'Case Notes', from: before.notes || '', to: after.notes || '' });
+  if ((before.notes || '') !== (after.notes || '')) {
+    changes.push({ path: 'notes', label: 'Hearing / Negotiation Notes', from: before.notes || '', to: after.notes || '' });
+  }
+  if (after.status && before.status && before.status !== after.status) {
+    changes.push({ path: 'status', label: 'Settlement Status', from: before.status, to: after.status });
+  }
+  if (Array.isArray(after.tranches)) {
+    const beforeT = JSON.stringify(before.tranches || []);
+    const afterT = JSON.stringify(after.tranches || []);
+    if (beforeT !== afterT) {
+      const fmtTranches = (arr) =>
+        (arr || []).map((t, i) => `T${i + 1}: ${inr(t.amount)} (${t.status || 'SCHEDULED'} · ${t.dueDate || '—'})`).join(' | ');
+      changes.push({
+        path: 'tranches',
+        label: 'Tranche Payment Milestones',
+        from: fmtTranches(before.tranches),
+        to: fmtTranches(after.tranches),
+        rawTo: structuredClone(after.tranches),
+      });
+    }
+  }
   return changes;
 }
 
 export function applyChanges(obj, changes) {
   const next = structuredClone(obj);
   for (const ch of changes) {
+    if (ch.path === 'tranches' && ch.rawTo) {
+      next.tranches = structuredClone(ch.rawTo);
+      continue;
+    }
     const [a, b] = ch.path.split('.');
     if (b) next[a] = { ...next[a], [b]: ch.to };
     else next[a] = ch.to;

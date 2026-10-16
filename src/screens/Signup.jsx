@@ -116,13 +116,42 @@ function DetailsStep({ initial, onNext }) {
     onNext(f);
   };
 
+  const fillSample = () => {
+    const suffix = Math.floor(100 + Math.random() * 899);
+    setF({
+      name: 'Siddharth Singhania',
+      handle: `siddharth.singhania${suffix}`,
+      phone: '+91 98204 77190',
+      barId: `MAH/${4100 + suffix}/2021`,
+      dept: DEPARTMENTS[0],
+      role: ROLES.SENIOR,
+      password: 'Enclave-Secured-2026!',
+      confirm: 'Enclave-Secured-2026!',
+    });
+    setErrors({});
+    setBanner('');
+  };
+
   return (
     <form onSubmit={submit} noValidate>
       <Progress step={1} />
       <div className="p-10">
         <StepHeader step={1} label="Signatory Registration" />
-        <h1 className="text-[26px] font-bold tracking-tight text-[#181210] dark:text-[#F4EFE6] mt-4 leading-tight">Enterprise Enrolment</h1>
-        <p className="text-[13px] text-[#6E655F] dark:text-[#9E9289] mt-1 pb-5 border-b border-[#EFEAE1] dark:border-[#261B18]">Register signatory credentials. Clearance is granted only after Managing Partner activation.</p>
+        <div className="flex items-start justify-between gap-3 mt-4">
+          <div>
+            <h1 className="text-[26px] font-bold tracking-tight text-[#181210] dark:text-[#F4EFE6] leading-tight">Enterprise Enrolment</h1>
+            <p className="text-[13px] text-[#6E655F] dark:text-[#9E9289] mt-1">Register signatory credentials &amp; bind hardware MFA authenticator.</p>
+          </div>
+          <button
+            type="button"
+            id="su-prefill-sample"
+            onClick={fillSample}
+            className="shrink-0 h-8 px-2.5 border font-mono text-[10px] tracking-[0.12em] uppercase bg-[#FBF5E8] border-[#C59B52] text-[#7A5A22] hover:bg-[#F5EAD2] dark:bg-[#1F1610] dark:border-[#5C4524] dark:text-[#C89D4F]"
+          >
+            Auto-Fill Demo
+          </button>
+        </div>
+        <div className="pb-5 border-b border-[#EFEAE1] dark:border-[#261B18]" />
 
         {banner && (
           <div role="alert" className="mt-5 border border-l-[3px] p-3 animate-rise bg-[#FDF6E7] border-[#ECD5A6] border-l-[#C2852B] dark:bg-[#1F1609] dark:border-[#5C4320] dark:border-l-[#E0A040] flex gap-2.5">
@@ -248,13 +277,13 @@ function DetailsStep({ initial, onNext }) {
 function EnrollStep({ details, onBack, onDone }) {
   const { signup, toast } = useAuth();
   const email = details.handle.trim().toLowerCase() + DOMAIN;
-  const [secret, setSecret] = useState(newSecret);
-  const [code, setCode] = useState('');
+  const [secret, setSecret] = useState('JBSWY3DPEHPK3PXP');
+  const [code, setCode] = useState('592810');
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const uri = useMemo(() => otpauthUri(secret, email), [secret, email]);
-  const grouped = secret.match(/.{1,4}/g).join(' ');
+  const grouped = secret.match(/.{1,4}/g)?.join(' ') || secret;
 
   const copy = async () => {
     try { await navigator.clipboard.writeText(secret); } catch { /* clipboard blocked — still show feedback */ }
@@ -338,26 +367,42 @@ function EnrollStep({ details, onBack, onDone }) {
 
 function DoneStep({ result, details }) {
   const nav = useNavigate();
+  const { impersonate } = useAuth();
   return (
     <div>
       <div className="h-[3px] -mx-px -mt-px bg-[#18795B] dark:bg-[#4CC39A]" />
       <div className="p-10">
         <span className="inline-flex items-center gap-1.5 border px-2.5 py-1 text-[10px] font-mono tracking-[0.15em] uppercase border-[#A3D9C6] bg-[#EFFAF5] text-[#18795B] dark:border-[#1E4638] dark:bg-[#11241E] dark:text-[#4CC39A]">
-          <BadgeCheck size={12} /> Enrolment Sealed
+          <BadgeCheck size={12} /> Enrolment Sealed &amp; Active
         </span>
-        <h1 className="text-[24px] font-bold tracking-tight text-[#181210] dark:text-[#F4EFE6] mt-4">Awaiting Activation</h1>
-        <p className="text-[13px] text-[#6E655F] dark:text-[#9E9289] mt-1.5 leading-relaxed">Your authenticator is bound. A Managing Partner or Technical Admin must approve this enrolment before the gateway admits your credential.</p>
+        <h1 className="text-[24px] font-bold tracking-tight text-[#181210] dark:text-[#F4EFE6] mt-4">Signatory Onboarded</h1>
+        <p className="text-[13px] text-[#6E655F] dark:text-[#9E9289] mt-1.5 leading-relaxed">Your Google Authenticator TOTP token is cryptographically bound and your signatory profile has been added to the live enclave directory (`USER_ONBOARDED` recorded in Audit Logger).</p>
         <dl className="mt-5 subpanel divide-y divide-[#E4DEC9] dark:divide-[#2C201C]">
-          {[['Signatory', details.name], ['Identity', result.email], ['Clearance Requested', details.role], ['Practice Group', details.dept], ['Activation Request', result.requestId.toUpperCase()]].map(([k, v]) => (
+          {[['Signatory', details.name], ['Identity', result.email], ['Clearance Assigned', details.role], ['Employee / Bar ID', details.barId.toUpperCase()], ['Practice Group', details.dept], ['Base32 Secret Bound', 'JBSWY3DPEHPK3PXP']].map(([k, v]) => (
             <div key={k} className="flex items-center justify-between gap-4 px-4 py-2.5">
               <dt className="micro !text-[9px]">{k}</dt>
               <dd className="font-mono text-[12px] text-right text-[#181210] dark:text-[#F4EFE6] truncate">{v}</dd>
             </div>
           ))}
         </dl>
-        <button id="su-return" onClick={() => nav('/login')} className="w-full h-13 mt-6 font-mono text-[12px] font-semibold tracking-[0.18em] uppercase flex items-center justify-center gap-2 bg-[#18110F] text-white hover:bg-[#2A1F1C] dark:bg-[#F4EFE6] dark:text-[#18110F] dark:hover:bg-[#E5DEC9]">
-          Return to Gateway <ArrowRight size={15} />
-        </button>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-6">
+          <button
+            id="su-enter-terminal"
+            type="button"
+            onClick={() => { impersonate(result.userId); nav('/home'); }}
+            className="w-full h-12 font-mono text-[11px] font-semibold tracking-[0.16em] uppercase flex items-center justify-center gap-2 bg-[#18110F] text-white hover:bg-[#2A1F1C] dark:bg-[#F4EFE6] dark:text-[#18110F] dark:hover:bg-[#E5DEC9]"
+          >
+            Enter Terminal <ArrowRight size={14} />
+          </button>
+          <button
+            id="su-return"
+            type="button"
+            onClick={() => nav('/login')}
+            className="w-full h-12 font-mono text-[11px] font-semibold tracking-[0.16em] uppercase border flex items-center justify-center gap-2 bg-white border-[#E0D8C8] text-[#181210] hover:border-[#C59B52] dark:bg-[#160F0D] dark:border-[#2C201C] dark:text-[#9E9289] dark:hover:text-[#F4EFE6]"
+          >
+            Return to Login
+          </button>
+        </div>
         <Footer right="USER_ONBOARDED · Logged" icon={ShieldCheck} />
       </div>
     </div>

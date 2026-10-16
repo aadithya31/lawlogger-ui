@@ -26,14 +26,28 @@ const FORUM_BY_CITY = { Pune: 'DRT Pune', Gurugram: 'DRT Delhi-I', Bengaluru: 'N
 const c = (id, caseNo, client, lender, loan, ots, team, status = 'ACTIVE', updatedAt = '2026-10-10T11:20:00.000Z') => {
   const city = Object.keys(FORUM_BY_CITY).find((k) => lender.branch.includes(k));
   const seq = caseNo.slice(-4);
+  const upfrontAmt = ots.upfront ?? Math.round(ots.amount * 0.25);
+  const balanceAmt = Math.max(0, ots.amount - upfrontAmt);
+  const firstHalf = Math.round(balanceAmt * 0.5);
+  const secondHalf = balanceAmt - firstHalf;
   return {
     id, caseNo,
     client: { cin: '', signatory: `${client.name}, Borrower`, ...client },
     lender: { consortium: '', ...lender },
     loan,
-    ots: { upfront: Math.round(ots.amount * 0.25), ...ots },
+    ots: { upfront: upfrontAmt, ...ots },
     legal: { caseRef: `VCA/REF/2026/${seq}`, forum: FORUM_BY_CITY[city] || 'DRT Mumbai-I', forumCaseNo: `OA/${Number(seq) * 7}/2026` },
-    team, status, notes: '', docs: [], createdAt: '2026-08-01T10:00:00.000Z', updatedAt,
+    tranches: [
+      { id: 't1', label: 'Tranche 01 · Upfront Earnest Deposit', amount: upfrontAmt, dueDate: '2026-10-25', status: status === 'FINALIZED' ? 'PAID' : 'ESCROW_LOCKED', mode: 'RTGS / No-Lien Escrow' },
+      { id: 't2', label: 'Tranche 02 · Interim Settlement Instalment', amount: firstHalf, dueDate: '2026-11-30', status: status === 'FINALIZED' ? 'PAID' : 'SCHEDULED', mode: 'NEFT / RTGS' },
+      { id: 't3', label: 'Tranche 03 · Final Settlement & NDC Release', amount: secondHalf, dueDate: ots.dueDate || '2026-12-15', status: status === 'FINALIZED' ? 'PAID' : 'SCHEDULED', mode: 'RTGS · Joint Compromise' },
+    ],
+    team,
+    status,
+    notes: `[2026-10-08 · CHAMBERS DIARY] Joint meeting convened with ${lender.officer} (${lender.bank}, ${lender.branch}). Principal waiver and penal interest reversal under OTS policy examined. Next DRT/Settlement hearing listed for compliance verification.`,
+    docs: [],
+    createdAt: '2026-08-01T10:00:00.000Z',
+    updatedAt,
   };
 };
 
@@ -85,51 +99,162 @@ export const SEED_CASES = [
 export const SEED_REQUESTS = [
   {
     id: 'r01', type: 'EDIT', status: 'PENDING', requesterId: 'u05', caseId: 'c02', createdAt: '2026-10-13T16:42:00.000Z',
-    summary: 'Revised OTS amount after lender call',
+    summary: 'Revised OTS amount after lender call & updated final payment tranche date',
+    finalize: true,
     changes: [
-      { path: 'ots.amount', label: 'OTS Settlement Amount', from: 265000, to: 285000 },
-      { path: 'ots.dueDate', label: 'OTS Due Date', from: '2026-10-30', to: '2026-11-05' },
+      { path: 'ots.amount', label: 'Proposed OTS Amount (₹)', from: 265000, to: 285000 },
+      { path: 'ots.upfront', label: 'Upfront Tranche (₹)', from: 66250, to: 71250 },
+      { path: 'ots.dueDate', label: 'Final Payment Due', from: '2026-10-30', to: '2026-11-05' },
     ],
   },
   {
     id: 'r02', type: 'ASSIGN', status: 'PENDING', requesterId: 'u04', caseId: 'c04', createdAt: '2026-10-14T09:10:00.000Z',
-    summary: 'Requesting Associate support for document collation', payload: { associateId: 'u05' },
+    summary: 'Requesting Associate support (Ananya Rao) for DRT Chennai-II document collation & OTS annexures',
+    payload: { associateId: 'u05' },
+  },
+  {
+    id: 'r03', type: 'DELETE', status: 'PENDING', requesterId: 'u02', caseId: 'c06', createdAt: '2026-10-14T14:25:00.000Z',
+    summary: 'Duplicate Lok Adalat vehicle loan docket; borrower settled directly at branch prior to mandate execution',
+    payload: { reason: 'Duplicate Lok Adalat vehicle loan docket; borrower settled directly at branch prior to mandate execution' },
+  },
+  {
+    id: 'r04', type: 'EDIT', status: 'APPROVED', requesterId: 'u06', decidedBy: 'u01', decidedAt: '2026-10-02T15:45:00.000Z', caseId: 'c03', createdAt: '2026-10-02T11:20:00.000Z',
+    summary: 'Finalized Bajaj Finance OTS terms across 4 instalments',
+    comment: 'Verified against sanction letter ref BFL/OTS/BLR/2026/889. Approved for execution.',
+    finalize: true,
+    changes: [
+      { path: 'ots.amount', label: 'Proposed OTS Amount (₹)', from: 1250000, to: 1180000 },
+      { path: 'ots.instalments', label: 'No. of Instalments', from: 3, to: 4 },
+    ],
   },
 ];
 
 const ago = (m) => new Date(Date.now() - m * 60000).toISOString();
-const log = (id, m, actorId, actorName, role, action, clientName, caseNo, status, detail) => ({ id, ts: ago(m), actorId, actorName, role, action, clientName, caseNo, status, detail });
+const log = (id, m, actorId, actorName, role, action, clientName, caseNo, status, detail, extra = {}) => ({
+  id, ts: ago(m), actorId, actorName, role, action, clientName, caseNo, status, detail, ...extra,
+});
 
 export const seedAudit = () => [
-  log('a01', 4320, 'u01', 'Alexandra Vane', ROLES.MP, 'LOGIN', '', '', 'SUCCESS', 'Credentials verified'),
-  log('a02', 4318, 'u01', 'Alexandra Vane', ROLES.MP, 'MFA_VERIFIED', '', '', 'SUCCESS', 'TOTP challenge passed'),
-  log('a03', 3900, 'u04', 'Karan Shah', ROLES.SENIOR, 'CASE_FINALIZED', 'Farhan Qureshi', 'VCA/OTS/2026/0163', 'SUCCESS', 'Settlement terms finalized'),
-  log('a04', 2880, 'u02', 'Rohan Mehta', ROLES.ADMIN, 'USER_DEACTIVATED', '', '', 'SUCCESS', 'Vikram Sethi access revoked'),
-  log('a05', 1500, 'u07', 'Vikram Sethi', ROLES.ASSOCIATE, 'LOGIN_BLOCKED', '', '', 'DENIED', 'Account deactivated'),
-  log('a06', 980, 'u05', 'Ananya Rao', ROLES.ASSOCIATE, 'EDIT_SUBMITTED', 'Arjun Thakur', 'VCA/OTS/2026/0157', 'PENDING', '2 field(s) changed — routed for approval'),
-  log('a07', 420, 'u03', 'Priya Iyer', ROLES.SENIOR, 'DOCUMENT_DOWNLOAD', 'Meera Kulkarni', 'VCA/OTS/2026/0142', 'ALERTED', 'Settlement Proposal downloaded'),
-  log('a08', 160, 'u04', 'Karan Shah', ROLES.SENIOR, 'ASSIGN_REQUEST', 'Lakshmi Narayanan', 'VCA/OTS/2026/0171', 'PENDING', 'Requested Ananya Rao'),
-  log('a09', 35, 'u06', 'Dev Malhotra', ROLES.ASSOCIATE, 'MFA_FAILED', '', '', 'FAILED', 'Invalid TOTP code'),
+  log('a01', 4320, 'u01', 'Alexandra Vane', ROLES.MP, 'LOGIN', '', '', 'SUCCESS', 'Credentials verified — gateway session initialized', {
+    payload: { gateway: 'ENCLAVE-MUM-01', ip: '10.24.18.102', tls: 'TLS_AES_256_GCM_SHA384' },
+  }),
+  log('a02', 4318, 'u01', 'Alexandra Vane', ROLES.MP, 'MFA_VERIFIED', '', '', 'SUCCESS', 'TOTP RFC-6238 SHA1 challenge passed', {
+    payload: { factor: 'TOTP-SHA1-6DIGIT', driftWindow: '±1 step (30s)', verified: true },
+  }),
+  log('a03', 3900, 'u04', 'Karan Shah', ROLES.SENIOR, 'CASE_FINALIZED', 'Farhan Qureshi', 'VCA/OTS/2026/0163', 'SUCCESS', 'Settlement terms finalized & notification dispatched', {
+    changes: [
+      { path: 'ots.amount', label: 'Proposed OTS Amount (₹)', from: 1250000, to: 1180000 },
+      { path: 'status', label: 'Settlement Status', from: 'ACTIVE', to: 'FINALIZED' },
+    ],
+  }),
+  log('a04', 2880, 'u02', 'Rohan Mehta', ROLES.ADMIN, 'USER_DEACTIVATED', '', '', 'DEACTIVATED', 'Vikram Sethi (Associate) access revoked', {
+    payload: { targetUserId: 'u07', targetName: 'Vikram Sethi', targetEmail: 'vikram.sethi@chancery-restructuring.aura', previousState: 'ACTIVE', nextState: 'DEACTIVATED' },
+  }),
+  log('a05', 1500, 'u07', 'Vikram Sethi', ROLES.ASSOCIATE, 'LOGIN_BLOCKED', '', '', 'DENIED', 'ERR_403 · Account deactivated by Managing Partner', {
+    payload: { errorCode: 'ERR_403_IDENTITY_LOCKED', email: 'vikram.sethi@chancery-restructuring.aura' },
+  }),
+  log('a06', 980, 'u05', 'Ananya Rao', ROLES.ASSOCIATE, 'EDIT_SUBMITTED', 'Arjun Thakur', 'VCA/OTS/2026/0157', 'PENDING', '3 field(s) changed — routed for approval (Request #r01)', {
+    changes: [
+      { path: 'ots.amount', label: 'Proposed OTS Amount (₹)', from: 265000, to: 285000 },
+      { path: 'ots.upfront', label: 'Upfront Tranche (₹)', from: 66250, to: 71250 },
+      { path: 'ots.dueDate', label: 'Final Payment Due', from: '2026-10-30', to: '2026-11-05' },
+    ],
+  }),
+  log('a07', 420, 'u03', 'Priya Iyer', ROLES.SENIOR, 'DOCUMENT_DOWNLOAD', 'Meera Kulkarni', 'VCA/OTS/2026/0142', 'ALERTED', 'SECURITY ALERT: Document VCA_OTS_2026_0142_OTS_Sanction.docx downloaded by Priya Iyer (Senior Associate)', {
+    fileName: 'VCA_OTS_2026_0142_OTS_Sanction.docx',
+    payload: { document: 'VCA_OTS_2026_0142_OTS_Sanction.docx', template: 'OTS Sanction Letter', mandatoryMpAlert: true },
+  }),
+  log('a08', 160, 'u04', 'Karan Shah', ROLES.SENIOR, 'ASSIGN_REQUEST', 'Lakshmi Narayanan', 'VCA/OTS/2026/0171', 'PENDING', 'Requested Associate Ananya Rao for pool assignment (Request #r02)', {
+    payload: { requestId: 'r02', associateId: 'u05', associateName: 'Ananya Rao', caseNo: 'VCA/OTS/2026/0171' },
+  }),
+  log('a09', 95, 'u02', 'Rohan Mehta', ROLES.ADMIN, 'DELETE_REQUEST', 'Gurpreet Singh Sandhu', 'VCA/OTS/2026/0184', 'PENDING', 'Record deletion requested — awaiting Managing Partner approval (Request #r03)', {
+    payload: { requestId: 'r03', caseNo: 'VCA/OTS/2026/0184', reason: 'Duplicate Lok Adalat vehicle loan docket; borrower settled directly at branch' },
+  }),
+  log('a10', 35, 'u06', 'Dev Malhotra', ROLES.ASSOCIATE, 'MFA_FAILED', '', '', 'FAILED', 'Invalid TOTP code entered at step-2 challenge', {
+    payload: { factor: 'TOTP-SHA1', attempt: 1, actionTaken: 'CHALLENGE_RETRY' },
+  }),
+];
+
+export const PRIMARY_TRIGGERS = [
+  {
+    key: 'DOCUMENT_DOWNLOAD',
+    code: 'TRG // 01',
+    title: 'Document Downloaded by Any User (Mandatory MD/MP Alert)',
+    desc: 'Fires an immediate high-priority security alert whenever any signatory exports or downloads a .docx legal instrument from Screen 5.',
+    category: 'Security & Exfiltration',
+    priority: 'HIGH',
+    lockedForMp: true,
+  },
+  {
+    key: 'EDIT_SUBMITTED',
+    code: 'TRG // 02',
+    title: 'Associate Case Edit & Finalization Requested',
+    desc: 'Alerts when an Associate submits revised OTS figures, tranche milestones, or settlement notes for review on Screen 6.',
+    category: 'Maker-Checker Queue',
+    priority: 'NORMAL',
+  },
+  {
+    key: 'ASSIGN_REQUEST',
+    code: 'TRG // 03',
+    title: 'Senior Associate Team Assignment Requested',
+    desc: 'Alerts when a Senior Associate requests Managing Partner approval to add an Associate to a case pool.',
+    category: 'Pool Governance',
+    priority: 'NORMAL',
+  },
+  {
+    key: 'DELETE_REQUEST',
+    code: 'TRG // 04',
+    title: 'Technical Admin Record Deletion Requested',
+    desc: 'High-severity alert when a Technical Admin initiates a gated case/client record deletion requiring Managing Partner sign-off.',
+    category: 'Destructive Governance',
+    priority: 'HIGH',
+  },
+  {
+    key: 'CASE_FINALIZED',
+    code: 'TRG // 05',
+    title: 'Case / Loan Settlement Status Finalized',
+    desc: 'Alerts when a Senior Associate, Managing Partner, or Admin directly finalizes settlement terms or executes an approved update.',
+    category: 'Settlement Lifecycle',
+    priority: 'NORMAL',
+  },
+  {
+    key: 'USER_DEACTIVATED',
+    code: 'TRG // 06',
+    title: 'User Account Deactivated or Reactivated',
+    desc: 'Alerts whenever a signatory identity is revoked (ERR_403 gateway lockout) or restored in the Manage Users console.',
+    category: 'Identity & Access',
+    priority: 'HIGH',
+  },
 ];
 
 export const EVENT_TYPES = [
+  { key: 'DOCUMENT_DOWNLOAD', group: 'Governance', label: 'Document Downloaded by Any User (Mandatory MD/MP Alert)', desc: 'Always alerts Managing Partner (locked)', locked: true },
+  { key: 'EDIT_SUBMITTED', group: 'Cases', label: 'Associate Case Edit & Finalization Requested', desc: 'Associate change routed to approval queue' },
+  { key: 'ASSIGN_REQUEST', group: 'Team', label: 'Senior Associate Team Assignment Requested', desc: 'Senior Associate team assignment request' },
+  { key: 'DELETE_REQUEST', group: 'Governance', label: 'Technical Admin Record Deletion Requested', desc: 'Technical Admin gated delete request' },
+  { key: 'CASE_FINALIZED', group: 'Cases', label: 'Case / Loan Settlement Status Finalized', desc: 'Settlement terms finalized or updated' },
+  { key: 'USER_DEACTIVATED', group: 'Team', label: 'User Account Deactivated or Reactivated', desc: 'Signatory gateway access toggled' },
   { key: 'LOGIN', group: 'Access', label: 'Successful login', desc: 'Credentials accepted at the gateway' },
   { key: 'LOGIN_BLOCKED', group: 'Access', label: 'Blocked / failed login', desc: 'Wrong password or deactivated account' },
   { key: 'MFA_FAILED', group: 'Access', label: 'MFA challenge failed', desc: 'Invalid TOTP code entered' },
-  { key: 'USER_ONBOARDED', group: 'Access', label: 'New signatory onboarded', desc: 'Sign-up with MFA awaiting activation' },
+  { key: 'USER_ONBOARDED', group: 'Access', label: 'New signatory onboarded', desc: 'Sign-up with MFA bound' },
   { key: 'CASE_CREATED', group: 'Cases', label: 'Client onboarded', desc: 'New case & loan record created' },
   { key: 'CASE_EDITED', group: 'Cases', label: 'Case edited directly', desc: 'Senior/MP/Admin direct update' },
-  { key: 'CASE_FINALIZED', group: 'Cases', label: 'Case finalized', desc: 'Settlement terms locked' },
-  { key: 'EDIT_SUBMITTED', group: 'Cases', label: 'Edit submitted for approval', desc: 'Associate change routed to queue' },
-  { key: 'ASSIGN_REQUEST', group: 'Team', label: 'Associate assignment requested', desc: 'Senior Associate team request' },
   { key: 'TEAM_CHANGED', group: 'Team', label: 'Case team changed', desc: 'Assignment added or removed' },
-  { key: 'USER_DEACTIVATED', group: 'Team', label: 'User deactivated / reactivated', desc: 'Access state toggled' },
   { key: 'ROLE_CHANGED', group: 'Team', label: 'Role changed', desc: 'User role reassigned' },
   { key: 'APPROVAL_DECISION', group: 'Governance', label: 'Approval decided', desc: 'Request approved or rejected' },
-  { key: 'DELETE_REQUEST', group: 'Governance', label: 'Deletion requested', desc: 'Technical Admin delete request' },
   { key: 'RECORD_DELETED', group: 'Governance', label: 'Record deleted', desc: 'Deletion executed after approval' },
-  { key: 'DOCUMENT_DOWNLOAD', group: 'Governance', label: 'Document downloaded', desc: 'Always alerts Managing Partner (locked)', locked: true },
 ];
 
 export const defaultPrefs = () =>
-  Object.fromEntries(EVENT_TYPES.map((e) => [e.key, ['DOCUMENT_DOWNLOAD', 'LOGIN_BLOCKED', 'DELETE_REQUEST', 'EDIT_SUBMITTED', 'ASSIGN_REQUEST', 'USER_DEACTIVATED', 'USER_ONBOARDED'].includes(e.key)]));
+  Object.fromEntries(EVENT_TYPES.map((e) => [e.key, ['DOCUMENT_DOWNLOAD', 'LOGIN_BLOCKED', 'DELETE_REQUEST', 'EDIT_SUBMITTED', 'ASSIGN_REQUEST', 'CASE_FINALIZED', 'CASE_EDITED', 'USER_DEACTIVATED', 'USER_ONBOARDED'].includes(e.key)]));
+
+export const defaultChannelPrefs = () =>
+  Object.fromEntries(EVENT_TYPES.map((e) => [
+    e.key,
+    {
+      inApp: ['DOCUMENT_DOWNLOAD', 'LOGIN_BLOCKED', 'DELETE_REQUEST', 'EDIT_SUBMITTED', 'ASSIGN_REQUEST', 'CASE_FINALIZED', 'CASE_EDITED', 'USER_DEACTIVATED', 'USER_ONBOARDED'].includes(e.key),
+      email: ['DOCUMENT_DOWNLOAD', 'DELETE_REQUEST', 'EDIT_SUBMITTED', 'ASSIGN_REQUEST', 'CASE_FINALIZED', 'USER_DEACTIVATED'].includes(e.key),
+      audioBanner: ['DOCUMENT_DOWNLOAD', 'DELETE_REQUEST', 'USER_DEACTIVATED', 'LOGIN_BLOCKED'].includes(e.key),
+    },
+  ]));

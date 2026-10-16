@@ -30,17 +30,24 @@ const MATRIX = {
   'users.deactivate': [M, T],
   'notifications.console': [M, T],
   'audit.view': [M, T],
-  'requests.view': [M, T],
+  'requests.view': [A, S, M, T],
 };
 
 export const can = (role, action) => !!role && (MATRIX[action] || []).includes(role);
 
 // Which roles can decide a given request type.
 export const APPROVERS = {
-  EDIT: [M, T],
+  EDIT: [S, M, T],
   ASSIGN: [M],
   DELETE: [M],
   ACTIVATION: [M, T],
 };
 
-export const canDecide = (role, request) => (APPROVERS[request.type] || []).includes(role);
+export const canDecide = (role, request, caseObj = null, userId = null) => {
+  if (!role || !request) return false;
+  if (!(APPROVERS[request.type] || []).includes(role)) return false;
+  if (role === S && request.type === 'EDIT' && caseObj && userId) {
+    return (caseObj.team?.seniorIds || []).includes(userId);
+  }
+  return true;
+};
