@@ -1,0 +1,16 @@
+services:
+  caselogger-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: vc-associates/caselogger:latest
+    ports:
+      - "5173:80"
+    # Any change to ./env.prod takes effect at runtime without rebuilding the image:
+    #   1. Passed as container env vars via env_file
+    #   2. Volume-mounted directly at /usr/share/nginx/html/env.prod for live browser fetch
+    env_file:
+      - ./env.prod
+    volumes:
+      - ./env.prod:/usr/share/nginx/html/env.prod:ro
+    restart: unless-stopped

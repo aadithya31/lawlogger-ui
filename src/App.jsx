@@ -62,11 +62,12 @@ function ToastViewport() {
 }
 
 function DevRoleSwitcher() {
-  const { db, user, impersonate, resetDemo } = useAuth();
+  const { db, user, impersonate, resetDemo, runtimeConfig, refreshRuntimeEnv, toast } = useAuth();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
 
   if (!user) return null;
+  if (String(runtimeConfig?.VITE_ENABLE_DEV_ROLE_SWITCHER || 'true').toLowerCase() === 'false') return null;
 
   return (
     <div className="fixed bottom-4 right-5 z-40">
@@ -115,15 +116,38 @@ function DevRoleSwitcher() {
               );
             })}
           </div>
-          <div className="mt-2.5 pt-2.5 border-t border-[#EFEAE1] dark:border-[#261B18] flex justify-between items-center">
-            <button
-              type="button"
-              onClick={() => { resetDemo(); nav('/login'); }}
-              className="font-mono text-[10px] tracking-[0.12em] uppercase text-[#9A3A22] dark:text-[#E58A6F] hover:underline flex items-center gap-1"
-            >
-              <RotateCcw size={11} /> Reset Demo DB
-            </button>
-            <span className="micro !text-[9px]">4 RBAC Tiers</span>
+          <div className="mt-2.5 pt-2.5 border-t border-[#EFEAE1] dark:border-[#261B18] space-y-2">
+            <div className="subpanel p-2 font-mono text-[9px] text-[#6E655F] dark:text-[#8A7E74]">
+              <div className="flex items-center justify-between">
+                <span className="uppercase text-[#7A5A22] dark:text-[#C89D4F]">Runtime env.prod API:</span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const cfg = await refreshRuntimeEnv();
+                    toast({
+                      title: 'Runtime env.prod Reloaded',
+                      body: `API Base URL: ${cfg.VITE_API_BASE_URL}`,
+                    });
+                  }}
+                  className="underline hover:text-[#181210] dark:hover:text-[#F4EFE6]"
+                >
+                  Reload env.prod
+                </button>
+              </div>
+              <div className="truncate mt-0.5 text-[#181210] dark:text-[#F4EFE6]">
+                {runtimeConfig?.VITE_API_BASE_URL}
+              </div>
+            </div>
+            <div className="flex justify-between items-center">
+              <button
+                type="button"
+                onClick={() => { resetDemo(); nav('/login'); }}
+                className="font-mono text-[10px] tracking-[0.12em] uppercase text-[#9A3A22] dark:text-[#E58A6F] hover:underline flex items-center gap-1"
+              >
+                <RotateCcw size={11} /> Reset Demo DB
+              </button>
+              <span className="micro !text-[9px]">4 RBAC Tiers</span>
+            </div>
           </div>
         </div>
       ) : (

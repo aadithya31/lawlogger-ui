@@ -45,11 +45,22 @@ export const REGISTRY_SOURCES = [
   { key: 'MCA', label: 'MCA21 Registry', detail: 'CIN, signatories, charges' },
 ];
 
+import { backendApi } from '../lib/apiClient';
+
 /**
- * Simulates a federated lookup. `onStep(key)` fires as each source resolves.
- * If `query` matches a profile's PAN/CIN/name it is returned, otherwise the next profile in rotation.
+ * Federated lookup against live Backend Registry API (configured via `.env` / `env.prod`)
+ * with automatic fallback to local CBS / CIBIL / MCA21 simulation profiles.
  */
 export async function fetchRegistry(query = '', onStep = () => {}) {
+  const remote = await backendApi.lookupRegistry(query);
+  if (remote.ok && remote.data && remote.data.client) {
+    for (const s of REGISTRY_SOURCES) {
+      await wait(150);
+      onStep(s.key);
+    }
+    return structuredClone(remote.data);
+  }
+
   const q = query.trim().toLowerCase();
   const hit = q && PROFILES.find((p) => [p.client.pan, p.client.cin, p.client.name].some((v) => v.toLowerCase().includes(q)));
   const profile = hit || PROFILES[cursor++ % PROFILES.length];

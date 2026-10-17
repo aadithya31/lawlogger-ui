@@ -3,6 +3,8 @@ import { SEED_CASES, SEED_REQUESTS, SEED_USERS, seedAudit, defaultPrefs, default
 import { applyChanges, diffCase } from '../data/fields';
 import { can, canDecide, ROLES } from '../lib/rbac';
 import { verifyTotp } from '../lib/totp';
+import { getRuntimeConfig, loadRuntimeEnv, subscribeRuntimeEnv } from '../config/runtimeEnv';
+import { backendApi, setAuthToken } from '../lib/apiClient';
 
 const DB_KEY = 'cl.db.v2';
 const SESSION_KEY = 'cl.session.v1';
@@ -98,11 +100,43 @@ export function AuthAndRBACProvider({ children }) {
   });
   const [toasts, setToasts] = useState([]);
   const [flash, setFlash] = useState(null);
+  const [runtimeConfig, setRuntimeConfig] = useState(() => getRuntimeConfig());
+  const [backendStatus, setBackendStatus] = useState('HYBRID_READY');
 
   const commit = useCallback((next) => {
     dbRef.current = next;
     setDbState(next);
   }, []);
+
+  // Subscribe to runtime env.prod updates and bootstrap from backend if reachable
+  const refreshRuntimeEnv = useCallback(async () => {
+    const cfg = await loadRuntimeEnv();
+    setRuntimeConfig(cfg);
+    const boot = await backendApi.bootstrap();
+    if (boot.ok && boot.data && typeof boot.data === 'object') {
+      setBackendStatus('CONNECTED');
+      const cur = dbRef.current;
+      commit({
+        ...cur,
+        users: Array.isArray(boot.data.users) ? boot.data.users : cur.users,
+        cases: Array.isArray(boot.data.cases) ? boot.data.cases : cur.cases,
+        requests: Array.isArray(boot.data.requests) ? boot.data.requests : cur.requests,
+        audit: Array.isArray(boot.data.audit) ? boot.data.audit : cur.audit,
+        notifications: Array.isArray(boot.data.notifications) ? boot.data.notifications : cur.notifications,
+      });
+    } else if (boot.skipped) {
+      setBackendStatus('LOCAL_ONLY');
+    } else {
+      setBackendStatus('HYBRID_LOCAL_FALLBACK');
+    }
+    return cfg;
+  }, [commit]);
+
+  useEffect(() => {
+    const unsub = subscribeRuntimeEnv((cfg) => setRuntimeConfig(cfg));
+    refreshRuntimeEnv();
+    return unsub;
+  }, [refreshRuntimeEnv]);
 
   useEffect(() => { localStorage.setItem(DB_KEY, JSON.stringify(db)); }, [db]);
   useEffect(() => {
@@ -145,6 +179,7 @@ export function AuthAndRBACProvider({ children }) {
   /* ---------------- Auth ---------------- */
 
   const login = useCallback((email, password) => {
+    backendApi.login(email, password).catch(() => {});
     const d = dbRef.current;
     const u = d.users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
     const base = u ? { actorId: u.id, actorName: u.name, role: u.role } : { actorId: null, actorName: email || 'unknown', role: '—' };
@@ -157,6 +192,7 @@ export function AuthAndRBACProvider({ children }) {
   }, [commit]);
 
   const verifyMfa = useCallback((userId, code) => {
+    backendApi.verifyMfa(userId, code).catch(() => {});
     const d = dbRef.current;
     const u = d.users.find((x) => x.id === userId);
     if (!u || !u.active) return { ok: false, error: 'DEACTIVATED' };
@@ -167,9 +203,13 @@ export function AuthAndRBACProvider({ children }) {
     return { ok: true };
   }, [commit]);
 
-  const logout = useCallback(() => setSession(null), []);
+  const logout = useCallback(() => {
+    setAuthToken(null);
+    setSession(null);
+  }, []);
 
   const signup = useCallback((details) => {
+    backendApi.signup(details).catch(() => {});
     const d = dbRef.current;
     if (d.users.some((x) => x.email.toLowerCase() === details.email.toLowerCase())) return { ok: false, error: 'EXISTS' };
     const nu = { id: uid('u'), empId: details.barId, ...details, active: true, status: 'active', createdAt: now() };
@@ -214,6 +254,7 @@ export function AuthAndRBACProvider({ children }) {
       const req = { id: uid('r'), type: 'ASSIGN', status: 'PENDING', requesterId: user.id, caseId: nc.id, createdAt: now(), summary: 'Associate requested at onboarding', payload: { associateId: aid } };
       next = withAudit({ ...next, requests: [req, ...next.requests] }, { ...actor(), action: 'ASSIGN_REQUEST', status: 'PENDING', ...meta, detail: `Requested ${a?.name}` });
     }
+    backendApi.createCase(nc, pending).catch(() => {});
     commit(next);
     return { ok: true, id: nc.id, caseNo, pendingAssign: pending.length };
   }, [commit, role, user]);
@@ -229,6 +270,7 @@ export function AuthAndRBACProvider({ children }) {
     if (can(role, 'case.editViaApproval')) {
       const req = { id: uid('r'), type: 'EDIT', status: 'PENDING', requesterId: user.id, caseId, createdAt: now(), summary: summary || 'Settlement terms & OTS field revision', changes, finalize };
       const cases = d.cases.map((x) => (x.id === caseId ? { ...x, status: 'PENDING_APPROVAL' } : x));
+      backendApi.createRequest(req).catch(() => {});
       commit(withAudit({ ...d, cases, requests: [req, ...d.requests] }, { ...actor(), action: 'EDIT_SUBMITTED', status: 'PENDING', ...meta, changes, payload: { requestId: req.id, finalize, summary: req.summary }, detail: `${changes.length} field(s) changed — routed for approval (${req.id})` }));
       return { ok: true, pending: true, requestId: req.id };
     }
@@ -238,6 +280,7 @@ export function AuthAndRBACProvider({ children }) {
     let next = { ...d, cases: d.cases.map((x) => (x.id === caseId ? updated : x)) };
     if (changes.length) next = withAudit(next, { ...actor(), action: 'CASE_EDITED', ...meta, changes, payload: { finalize, status: nextStatus }, detail: `${changes.length} field(s): ${changes.map((x) => x.label).slice(0, 3).join(', ')}` });
     if (finalize) next = withAudit(next, { ...actor(), action: 'CASE_FINALIZED', ...meta, changes, payload: { status: 'FINALIZED', otsAmount: updated.ots?.amount }, detail: 'Settlement terms finalized & notification pushed' });
+    backendApi.updateCase(caseId, { updated, changes, finalize, summary }).catch(() => {});
     commit(next);
     return { ok: true };
   }, [commit, role, user]);
@@ -248,6 +291,7 @@ export function AuthAndRBACProvider({ children }) {
     const c = d.cases.find((x) => x.id === caseId);
     const a = d.users.find((x) => x.id === associateId);
     const req = { id: uid('r'), type: 'ASSIGN', status: 'PENDING', requesterId: user.id, caseId, createdAt: now(), summary: note || 'Associate support requested', payload: { associateId } };
+    backendApi.createRequest(req).catch(() => {});
     commit(withAudit({ ...d, requests: [req, ...d.requests] }, { ...actor(), action: 'ASSIGN_REQUEST', status: 'PENDING', clientName: c.client.name, caseNo: c.caseNo, payload: { requestId: req.id, associateId, associateName: a?.name, note }, detail: `Requested ${a?.name} for pool assignment` }));
     return { ok: true, requestId: req.id };
   }, [commit, role, user]);
@@ -260,6 +304,7 @@ export function AuthAndRBACProvider({ children }) {
     const list = add ? [...new Set([...c.team[key], userId])] : c.team[key].filter((x) => x !== userId);
     const cases = d.cases.map((x) => (x.id === caseId ? { ...x, team: { ...x.team, [key]: list }, updatedAt: now() } : x));
     const who = d.users.find((x) => x.id === userId)?.name;
+    backendApi.setTeamMember(caseId, { userId, kind, add }).catch(() => {});
     commit(withAudit({ ...d, cases }, { ...actor(), action: 'TEAM_CHANGED', clientName: c.client.name, caseNo: c.caseNo, payload: { targetUserId: userId, targetName: who, poolTier: kind, operation: add ? 'ADD' : 'REMOVE' }, detail: `${add ? 'Assigned' : 'Removed'} ${who}` }));
   }, [commit, role, user]);
 
@@ -269,6 +314,7 @@ export function AuthAndRBACProvider({ children }) {
     const c = d.cases.find((x) => x.id === caseId);
     if (d.requests.some((r) => r.type === 'DELETE' && r.caseId === caseId && r.status === 'PENDING')) return { ok: false, error: 'DUPLICATE' };
     const req = { id: uid('r'), type: 'DELETE', status: 'PENDING', requesterId: user.id, caseId, createdAt: now(), summary: reason || 'Record deletion requested', payload: { reason: reason || 'Record deletion requested' } };
+    backendApi.createRequest(req).catch(() => {});
     commit(withAudit({ ...d, requests: [req, ...d.requests] }, { ...actor(), action: 'DELETE_REQUEST', status: 'PENDING', clientName: c.client.name, caseNo: c.caseNo, payload: { requestId: req.id, caseId, caseNo: c.caseNo, reason: req.summary }, detail: 'Awaiting Managing Partner approval' }));
     return { ok: true, requestId: req.id };
   }, [commit, role, user]);
@@ -280,6 +326,7 @@ export function AuthAndRBACProvider({ children }) {
     const r = d.requests.find((x) => x.id === requestId);
     const c = r?.caseId ? d.cases.find((x) => x.id === r.caseId) : null;
     if (!r || r.status !== 'PENDING' || !canDecide(role, r, c, user?.id)) return { ok: false };
+    backendApi.decideRequest(requestId, { approve, comment, decidedBy: user.id }).catch(() => {});
     let next = { ...d, requests: d.requests.map((x) => (x.id === requestId ? { ...x, status: approve ? 'APPROVED' : 'REJECTED', decidedBy: user.id, decidedAt: now(), comment } : x)) };
     const meta = c ? { clientName: c.client.name, caseNo: c.caseNo } : {};
 
@@ -343,6 +390,7 @@ export function AuthAndRBACProvider({ children }) {
     const d = dbRef.current;
     const t = d.users.find((x) => x.id === userId);
     const users = d.users.map((x) => (x.id === userId ? { ...x, active, status: active ? 'active' : x.status } : x));
+    backendApi.updateUser(userId, { active }).catch(() => {});
     commit(withAudit({ ...d, users }, {
       ...actor(),
       action: 'USER_DEACTIVATED',
@@ -357,6 +405,7 @@ export function AuthAndRBACProvider({ children }) {
     const d = dbRef.current;
     const t = d.users.find((x) => x.id === userId);
     const users = d.users.map((x) => (x.id === userId ? { ...x, role: newRole } : x));
+    backendApi.updateUser(userId, { role: newRole }).catch(() => {});
     commit(withAudit({ ...d, users }, {
       ...actor(),
       action: 'ROLE_CHANGED',
@@ -370,6 +419,7 @@ export function AuthAndRBACProvider({ children }) {
   const logDownload = useCallback((caseId, fileName) => {
     const d = dbRef.current;
     const c = d.cases.find((x) => x.id === caseId);
+    backendApi.logDownload({ caseId, caseNo: c?.caseNo, fileName, actorId: user?.id, actorName: user?.name, role }).catch(() => {});
     const next = withAudit(d, {
       ...actor(),
       action: 'DOCUMENT_DOWNLOAD',
@@ -404,10 +454,13 @@ export function AuthAndRBACProvider({ children }) {
     const nextChForKey = nextVal
       ? { inApp: true, email: curCh[key]?.email ?? true, audioBanner: curCh[key]?.audioBanner ?? false }
       : { inApp: false, email: false, audioBanner: false };
+    const nextPrefs = { ...cur, [key]: nextVal };
+    const nextCh = { ...curCh, [key]: nextChForKey };
+    backendApi.updatePrefs(user.id, { prefs: nextPrefs, channelPrefs: nextCh }).catch(() => {});
     commit({
       ...d,
-      prefs: { ...d.prefs, [user.id]: { ...cur, [key]: nextVal } },
-      channelPrefs: { ...(d.channelPrefs || {}), [user.id]: { ...curCh, [key]: nextChForKey } },
+      prefs: { ...d.prefs, [user.id]: nextPrefs },
+      channelPrefs: { ...(d.channelPrefs || {}), [user.id]: nextCh },
     });
   }, [commit, user]);
 
@@ -420,10 +473,13 @@ export function AuthAndRBACProvider({ children }) {
     const nextVal = isLocked ? true : value;
     const updatedKeyCh = { ...(curCh[key] || { inApp: true, email: false, audioBanner: false }), [channel]: nextVal };
     const anyOn = Boolean(updatedKeyCh.inApp || updatedKeyCh.email || updatedKeyCh.audioBanner);
+    const nextPrefs = { ...cur, [key]: (key === 'DOCUMENT_DOWNLOAD' && user.role === ROLES.MP) ? true : anyOn };
+    const nextCh = { ...curCh, [key]: updatedKeyCh };
+    backendApi.updatePrefs(user.id, { prefs: nextPrefs, channelPrefs: nextCh }).catch(() => {});
     commit({
       ...d,
-      prefs: { ...d.prefs, [user.id]: { ...cur, [key]: (key === 'DOCUMENT_DOWNLOAD' && user.role === ROLES.MP) ? true : anyOn } },
-      channelPrefs: { ...(d.channelPrefs || {}), [user.id]: { ...curCh, [key]: updatedKeyCh } },
+      prefs: { ...d.prefs, [user.id]: nextPrefs },
+      channelPrefs: { ...(d.channelPrefs || {}), [user.id]: nextCh },
     });
   }, [commit, user]);
 
@@ -436,6 +492,7 @@ export function AuthAndRBACProvider({ children }) {
       const v = locked ? true : value;
       return [e.key, { inApp: v, email: v, audioBanner: locked ? true : false }];
     }));
+    backendApi.updatePrefs(user.id, { prefs: all, channelPrefs: allCh }).catch(() => {});
     commit({
       ...d,
       prefs: { ...d.prefs, [user.id]: all },
@@ -490,6 +547,7 @@ export function AuthAndRBACProvider({ children }) {
     decide, pendingForMe, setUserActive, setUserRole,
     logDownload, prefs, channelPrefs, setPref, setChannelPref, setAllPrefs, triggerTestNotification, myNotifications, markAllRead,
     toasts, toast, dismissToast, resetDemo,
+    runtimeConfig, backendStatus, refreshRuntimeEnv,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
