@@ -29,6 +29,49 @@ export const toCr = (n) => (n === '' || n == null || isNaN(n) ? '' : +(Number(n)
 export const fromCr = (s) => (s === '' || s == null || isNaN(s) ? '' : Math.round(Number(s) * CR));
 export const inrCr = (n) => (n === '' || n == null || isNaN(n) ? '—' : `₹ ${(Number(n) / CR).toFixed(4)} Cr`);
 
+// Convert an integer INR amount into Indian numbering system words (Crore, Lakh, Thousand, Hundred).
+export function numberToIndianWords(amount) {
+  if (amount === '' || amount == null || isNaN(amount)) return '';
+  const n = Math.round(Number(amount));
+  if (n <= 0) return 'Zero';
+  const ones = [
+    '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+    'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
+    'Seventeen', 'Eighteen', 'Nineteen',
+  ];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  const twoDigit = (num) => {
+    if (num < 20) return ones[num];
+    return `${tens[Math.floor(num / 10)]}${num % 10 ? ' ' + ones[num % 10] : ''}`;
+  };
+  const threeDigit = (num) => {
+    const h = Math.floor(num / 100);
+    const rem = num % 100;
+    return `${h ? ones[h] + ' Hundred' : ''}${h && rem ? ' and ' : ''}${rem ? twoDigit(rem) : ''}`;
+  };
+  const parts = [];
+  let rem = n;
+  const crore = Math.floor(rem / 10000000);
+  if (crore > 0) {
+    parts.push(`${threeDigit(crore)} Crore`);
+    rem %= 10000000;
+  }
+  const lakh = Math.floor(rem / 100000);
+  if (lakh > 0) {
+    parts.push(`${twoDigit(lakh)} Lakh`);
+    rem %= 100000;
+  }
+  const thousand = Math.floor(rem / 1000);
+  if (thousand > 0) {
+    parts.push(`${twoDigit(thousand)} Thousand`);
+    rem %= 1000;
+  }
+  if (rem > 0) {
+    parts.push(threeDigit(rem));
+  }
+  return parts.join(' ').trim();
+}
+
 export const BANKS = ['State Bank of India', 'HDFC Bank Ltd.', 'ICICI Bank Ltd.', 'Axis Bank Ltd.', 'Kotak Mahindra Bank', 'Punjab National Bank', 'Canara Bank', 'Bank of Baroda', 'Union Bank of India', 'Bajaj Finance Ltd.', 'Tata Capital Ltd.', 'IDFC FIRST Bank', 'Yes Bank Ltd.', 'Aditya Birla Finance'];
 export const LOAN_TYPES = ['Term Loan', 'Working Capital', 'Cash Credit', 'Non-Convertible Debentures (NCD)', 'Personal Loan', 'Credit Card Dues', 'Business Loan', 'Home Loan Top-up', 'Vehicle Loan', 'Gold Loan', 'Consumer Durable Loan'];
 export const FORUMS = ['DRT Mumbai-I', 'DRT Mumbai-II', 'DRT Delhi-I', 'DRT Chennai-II', 'DRT Pune', 'DRT Kolkata-I', 'NCLT Mumbai Bench', 'NCLT New Delhi Bench', 'NCLT Bengaluru Bench', 'NCLT Kolkata Bench', 'Pre-Litigation (Lok Adalat)'];
@@ -88,6 +131,20 @@ export const SECTIONS = [
       { k: 'forumCaseNo', label: 'Forum Case No.', ph: 'OA/1234/2026' },
     ],
   },
+  {
+    key: 'sop', code: '§ 06', title: 'Resolve 360 SOP & Deferment Profile',
+    fields: [
+      { k: 'defermentReason', label: 'Reason for EMI Deferment (Step 6)', wide: true, ph: 'e.g. Loss of employment / medical emergency / business disruption' },
+      { k: 'defermentDetails', label: 'Detailed Hardship Circumstances', wide: true, ph: 'Specific facts giving rise to temporary repayment difficulty' },
+      { k: 'preferredLocation', label: 'Preferred Meeting Location (Step 8–9)', wide: true, ph: 'e.g. Client office / Chamber of VC & Associates' },
+      { k: 'parentOrSpouseName', label: 'S/o / D/o / W/o (Parent / Spouse Name)', ph: 'For Letter of Authorization' },
+      { k: 'familyMembers', label: 'Family Members (Step 5 Annexure B)', wide: true, ph: 'e.g. Mrs. Sunita (Wife), Mr. Rohan (Son)' },
+      { k: 'callForwardingNo', label: 'Call Forwarding Number (Step 10)', ph: '+91 90356 73295' },
+      { k: 'furtherContact', label: 'Registered Further Contact (Step 5)', ph: 'Nischal (Settlement Officer) — +91 90356 73295' },
+      { k: 'onboardingFee', label: 'Onboarding Fee Status (Step 1)', ph: '₹ 2,999/- Paid' },
+      { k: 'securityCheques', label: 'Security Cheques Recorded (Step 1)', ph: 'e.g. 2 PDCs recorded in Annexure F Agreement' },
+    ],
+  },
 ];
 
 export const FIELD_INDEX = Object.fromEntries(
@@ -108,6 +165,17 @@ export const emptyCase = () => ({
   loan: { accountNo: '', type: '', principal: '', outstanding: '', sanctionDate: '', npaDate: '' },
   ots: { amount: '', upfront: '', tenureMonths: '', instalments: '', dueDate: '' },
   legal: { caseRef: '', forum: '', forumCaseNo: '' },
+  sop: {
+    defermentReason: '',
+    defermentDetails: '',
+    preferredLocation: '',
+    parentOrSpouseName: '',
+    familyMembers: '',
+    callForwardingNo: '+91 90356 73295',
+    furtherContact: 'Nischal (Settlement Officer) — +91 90356 73295',
+    onboardingFee: '₹ 2,999/- Paid',
+    securityCheques: '2 Security PDCs Recorded (Annexure F)',
+  },
   notes: '',
 });
 

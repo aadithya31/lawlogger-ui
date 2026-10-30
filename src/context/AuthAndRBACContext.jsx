@@ -33,6 +33,29 @@ const load = () => {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (!parsed.channelPrefs) parsed.channelPrefs = {};
+      if (Array.isArray(parsed.cases)) {
+        const seedById = Object.fromEntries(SEED_CASES.map((sc) => [sc.id, sc]));
+        parsed.cases = parsed.cases.map((c) => {
+          const seedMatch = seedById[c.id];
+          return {
+            ...c,
+            sop: {
+              ...(seedMatch?.sop || {
+                defermentReason: 'Temporary financial hardship and multiple EMI obligations',
+                defermentDetails: 'Unforeseen cash-flow constraints and medical/family expenditure have temporarily affected scheduled EMI repayment capacity.',
+                preferredLocation: 'VC & Associates, C/o 91 Springboard, Level 2, Augusta Point, Golf Course Road, Sector 53, Gurugram, Haryana – 122002',
+                parentOrSpouseName: 'Shri Motilal',
+                familyMembers: 'Mrs. Sunita (Wife), Mr. Rohan (Son), Ms. Neha (Daughter)',
+                callForwardingNo: '+91 90356 73295',
+                furtherContact: 'Nischal (Settlement Officer) — +91 90356 73295',
+                onboardingFee: '₹ 2,999/- Paid (Recorded in Agreement)',
+                securityCheques: '2 Security PDCs Recorded (Annexure F)',
+              }),
+              ...(c.sop || {}),
+            },
+          };
+        });
+      }
       return parsed;
     }
   } catch { /* fall through */ }

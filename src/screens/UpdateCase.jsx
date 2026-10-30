@@ -943,6 +943,115 @@ export default function UpdateCase() {
             </FormField>
           </SectionCard>
 
+          {/* Section 4B: Resolve 360 Post-Sales SOP & Deferment Profile */}
+          <SectionCard
+            code="§ 06"
+            title="Resolve 360 SOP & Deferment Profile (Steps 1–12)"
+            subtitle="Manage EMI deferment reason (Step 6), preferred meeting location (Steps 8–9), family members (Annexure B), and call forwarding details used across the 13 legal document templates."
+            complete={Boolean(draft.sop?.defermentReason && draft.sop?.preferredLocation)}
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <FormField
+                id="field-sop-reason"
+                label="Reason for EMI Deferment (Step 6)"
+                className="sm:col-span-2"
+              >
+                <input
+                  id="field-sop-reason"
+                  type="text"
+                  value={draft.sop?.defermentReason || ''}
+                  onChange={(e) => setSectionField('sop', 'defermentReason', e.target.value)}
+                  placeholder="Specific reason for financial hardship / EMI deferment"
+                  className="field font-sans"
+                />
+              </FormField>
+
+              <FormField
+                id="field-sop-details"
+                label="Detailed Hardship Circumstances (Step 6)"
+                className="sm:col-span-2"
+              >
+                <input
+                  id="field-sop-details"
+                  type="text"
+                  value={draft.sop?.defermentDetails || ''}
+                  onChange={(e) => setSectionField('sop', 'defermentDetails', e.target.value)}
+                  placeholder="Detailed client-specific facts giving rise to repayment difficulty"
+                  className="field font-sans"
+                />
+              </FormField>
+
+              <FormField
+                id="field-sop-location"
+                label="Preferred Meeting Location (Steps 8–9)"
+                className="sm:col-span-2"
+              >
+                <input
+                  id="field-sop-location"
+                  type="text"
+                  value={draft.sop?.preferredLocation || ''}
+                  onChange={(e) => setSectionField('sop', 'preferredLocation', e.target.value)}
+                  placeholder="Preferred physical meeting location"
+                  className="field font-sans"
+                />
+              </FormField>
+
+              <FormField id="field-sop-parent" label="S/o · D/o · W/o (Parent / Spouse)">
+                <input
+                  id="field-sop-parent"
+                  type="text"
+                  value={draft.sop?.parentOrSpouseName || ''}
+                  onChange={(e) => setSectionField('sop', 'parentOrSpouseName', e.target.value)}
+                  className="field font-sans"
+                />
+              </FormField>
+
+              <FormField id="field-sop-forwarding" label="Call Forwarding Number (Step 10)">
+                <input
+                  id="field-sop-forwarding"
+                  type="text"
+                  value={draft.sop?.callForwardingNo || ''}
+                  onChange={(e) => setSectionField('sop', 'callForwardingNo', e.target.value)}
+                  className="field"
+                />
+              </FormField>
+
+              <FormField
+                id="field-sop-family"
+                label="Family Members (Step 5 Annexure B)"
+                className="sm:col-span-2"
+              >
+                <input
+                  id="field-sop-family"
+                  type="text"
+                  value={draft.sop?.familyMembers || ''}
+                  onChange={(e) => setSectionField('sop', 'familyMembers', e.target.value)}
+                  className="field font-sans"
+                />
+              </FormField>
+
+              <FormField id="field-sop-contact" label="Registered Further Contact (Step 5)">
+                <input
+                  id="field-sop-contact"
+                  type="text"
+                  value={draft.sop?.furtherContact || ''}
+                  onChange={(e) => setSectionField('sop', 'furtherContact', e.target.value)}
+                  className="field font-sans"
+                />
+              </FormField>
+
+              <FormField id="field-sop-fee" label="Onboarding Fee & Security Cheques (Step 1)">
+                <input
+                  id="field-sop-fee"
+                  type="text"
+                  value={draft.sop?.onboardingFee || ''}
+                  onChange={(e) => setSectionField('sop', 'onboardingFee', e.target.value)}
+                  className="field font-sans"
+                />
+              </FormField>
+            </div>
+          </SectionCard>
+
           {/* Section 5: Assigned Team Roster */}
           <SectionCard
             code="§ 05"

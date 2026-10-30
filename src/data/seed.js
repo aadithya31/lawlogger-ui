@@ -22,7 +22,59 @@ export const SEED_USERS = [
 
 const FORUM_BY_CITY = { Pune: 'DRT Pune', Gurugram: 'DRT Delhi-I', Bengaluru: 'NCLT Bengaluru Bench', Chennai: 'DRT Chennai-II', Kolkata: 'DRT Kolkata-I', Ludhiana: 'Pre-Litigation (Lok Adalat)' };
 
-// Backfills the corporate / legal fields added in schema v2 so every seed case is complete.
+const SOP_BY_CASE = {
+  c01: {
+    defermentReason: 'Sudden medical emergency in family and hospitalization expenses coupled with multiple existing EMI obligations',
+    defermentDetails: 'Prolonged hospitalization and ongoing medical treatment of immediate family member exhausted liquid savings, causing temporary cash-flow disruption since November 2025.',
+    preferredLocation: 'C/o VC & Associates Chambers, Office No. 14, Law College Road, Kothrud, Pune – 411038',
+    parentOrSpouseName: 'Mr. Prakash Kulkarni',
+    familyMembers: 'Mr. Prakash Kulkarni (Husband), Master Aarav Kulkarni (Son), Mrs. Sudha Joshi (Mother)',
+  },
+  c02: {
+    defermentReason: 'Sudden loss of employment due to corporate restructuring and delayed severance settlement',
+    defermentDetails: 'Termination of primary employment contract during corporate downsizing resulted in an abrupt halt of monthly salary inflows while servicing multiple credit facilities.',
+    preferredLocation: 'VC & Associates, C/o 91 Springboard, Level 2, Augusta Point, Golf Course Road, Sector 53, Gurugram – 122002',
+    parentOrSpouseName: 'Mr. Rajendra Thakur',
+    familyMembers: 'Mrs. Pooja Thakur (Wife), Mr. Rajendra Thakur (Father), Mrs. Kamla Thakur (Mother)',
+  },
+  c03: {
+    defermentReason: 'Severe business disruption, working-capital lockup in delayed MSME receivables, and decline in operating revenue',
+    defermentDetails: 'Key institutional buyers delayed invoice settlements by over 180 days, severely constraining working capital and making scheduled EMI servicing temporarily unviable.',
+    preferredLocation: 'VC & Associates, 994/79, 27th A Main Road, Jayanagar 9th Block, Bangalore – 560041',
+    parentOrSpouseName: 'Mr. Anwar Qureshi',
+    familyMembers: 'Mrs. Zoya Qureshi (Wife), Mr. Rehan Qureshi (Son), Ms. Sara Qureshi (Daughter)',
+  },
+  c04: {
+    defermentReason: 'Reduction in household income and unexpected medical surgery expenses of senior citizen parents',
+    defermentDetails: 'Substantial out-of-pocket expenditure on emergency cardiac treatment for dependent parents alongside a 40% reduction in consultancy income.',
+    preferredLocation: 'No. 7, Kamarajar Salai, Mylapore, Chennai – 600004 (With 48-hour prior written appointment)',
+    parentOrSpouseName: 'Mr. S. Narayanan',
+    familyMembers: 'Mr. S. Narayanan (Husband), Mr. Vignesh Narayanan (Son)',
+  },
+  c05: {
+    defermentReason: 'Temporary cash-flow difficulties arising from job transition and cumulative multi-lender EMI burden',
+    defermentDetails: 'Three-month employment gap between roles combined with overlapping personal loan obligations created an acute short-term liquidity deficit.',
+    preferredLocation: '45A, Ballygunge Place, Ground Floor Meeting Room, Kolkata – 700019',
+    parentOrSpouseName: 'Mr. Subrata Banerjee',
+    familyMembers: 'Mrs. Nandini Banerjee (Mother), Mr. Subrata Banerjee (Father)',
+  },
+  c06: {
+    defermentReason: 'Agricultural & fleet transport revenue loss due to seasonal disruption and rising fuel/maintenance overheads',
+    defermentDetails: 'Commercial vehicle fleet remained idle during regional supply chain disruptions while fixed insurance and maintenance costs continued.',
+    preferredLocation: 'Chamber No. 18, District Courts Complex, Ferozepur Road, Ludhiana – 141001',
+    parentOrSpouseName: 'S. Balwinder Singh Sandhu',
+    familyMembers: 'Mrs. Harpreet Kaur (Wife), S. Balwinder Singh Sandhu (Father)',
+  },
+  c07: {
+    defermentReason: 'Industrial raw-material price spike, export order cancellations, and working-capital stress',
+    defermentDetails: 'Sharp contraction in textile export margins and delayed letter-of-credit realizations caused temporary inability to service consortium term-loan obligations.',
+    preferredLocation: 'Registered Office Conference Room, Plot C-17, MIDC Tarapur, Boisar, Palghar – 401506',
+    parentOrSpouseName: 'Mr. Vallabhdas Shrinath',
+    familyMembers: 'Mrs. Kavita Shrinath (Wife / Non-Executive Relative), Mr. Rohan Shrinath (Son)',
+  },
+};
+
+// Backfills the corporate / legal / Resolve 360 SOP fields so every seed case is complete.
 const c = (id, caseNo, client, lender, loan, ots, team, status = 'ACTIVE', updatedAt = '2026-10-10T11:20:00.000Z') => {
   const city = Object.keys(FORUM_BY_CITY).find((k) => lender.branch.includes(k));
   const seq = caseNo.slice(-4);
@@ -30,6 +82,7 @@ const c = (id, caseNo, client, lender, loan, ots, team, status = 'ACTIVE', updat
   const balanceAmt = Math.max(0, ots.amount - upfrontAmt);
   const firstHalf = Math.round(balanceAmt * 0.5);
   const secondHalf = balanceAmt - firstHalf;
+  const sopPreset = SOP_BY_CASE[id] || {};
   return {
     id, caseNo,
     client: { cin: '', signatory: `${client.name}, Borrower`, ...client },
@@ -37,6 +90,17 @@ const c = (id, caseNo, client, lender, loan, ots, team, status = 'ACTIVE', updat
     loan,
     ots: { upfront: upfrontAmt, ...ots },
     legal: { caseRef: `VCA/REF/2026/${seq}`, forum: FORUM_BY_CITY[city] || 'DRT Mumbai-I', forumCaseNo: `OA/${Number(seq) * 7}/2026` },
+    sop: {
+      defermentReason: sopPreset.defermentReason || 'Temporary financial hardship and multiple EMI obligations',
+      defermentDetails: sopPreset.defermentDetails || 'Unforeseen cash-flow constraints and medical/family expenditure have temporarily affected scheduled EMI repayment capacity.',
+      preferredLocation: sopPreset.preferredLocation || 'VC & Associates, C/o 91 Springboard, Level 2, Augusta Point, Golf Course Road, Sector 53, Gurugram, Haryana – 122002',
+      parentOrSpouseName: sopPreset.parentOrSpouseName || 'Shri Motilal',
+      familyMembers: sopPreset.familyMembers || 'Mrs. Sunita (Wife), Mr. Rohan (Son), Ms. Neha (Daughter)',
+      callForwardingNo: '+91 90356 73295',
+      furtherContact: 'Nischal (Settlement Officer) — +91 90356 73295',
+      onboardingFee: '₹ 2,999/- Paid (Recorded in Agreement)',
+      securityCheques: '2 Security PDCs Recorded (Annexure F)',
+    },
     tranches: [
       { id: 't1', label: 'Tranche 01 · Upfront Earnest Deposit', amount: upfrontAmt, dueDate: '2026-10-25', status: status === 'FINALIZED' ? 'PAID' : 'ESCROW_LOCKED', mode: 'RTGS / No-Lien Escrow' },
       { id: 't2', label: 'Tranche 02 · Interim Settlement Instalment', amount: firstHalf, dueDate: '2026-11-30', status: status === 'FINALIZED' ? 'PAID' : 'SCHEDULED', mode: 'NEFT / RTGS' },

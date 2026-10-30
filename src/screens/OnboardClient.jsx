@@ -11,11 +11,20 @@ import {
   BANKS, FORUMS, LOAN_TYPES, emptyCase, fromCr, haircutPct,
   inr, inrCr, toCr, validateCase,
 } from '../data/fields';
-import { REGISTRY_SOURCES, fetchRegistry } from '../data/registry';
+import { fetchRegistry, getRoutingSourcesForEntity } from '../data/registry';
+import { identifyEntity, useIdentifierDetector } from '../lib/identifierDetector';
+import IdentifierInput from '../components/ui/IdentifierInput';
 import {
   Avatar, CornerBrackets, FormField, GoldPill, LockedBadge,
   PageHeader, RoleBadge, SectionCard, cx,
 } from '../components/ui/primitives';
+
+const SAMPLE_IDENTIFIERS = [
+  { label: 'CIN (21)', value: 'U72900KA2020PTC123456' },
+  { label: 'Company PAN (C)', value: 'AADCD8823K' },
+  { label: 'Individual PAN (P)', value: 'ABVPS4812K' },
+  { label: 'LLP / Firm PAN (F)', value: 'AALFS7731D' },
+];
 
 const INITIAL_DOCS = [
   { id: 'd1', name: 'Board_Resolution_Authorized_Signatory.pdf', category: 'KYC / MCA21', size: '418 KB', uploadedAt: '2026-10-15' },
@@ -40,11 +49,20 @@ export default function OnboardClient() {
   });
 
   const [unitMode, setUnitMode] = useState('CR'); // 'CR' | 'INR'
-  const [registryQuery, setRegistryQuery] = useState('');
+  const {
+    value: registryQuery,
+    setValue: setRegistryQuery,
+    result: registryDetection,
+  } = useIdentifierDetector('', { expectedType: 'ANY', maxLength: 21 });
   const [fetching, setFetching] = useState(false);
   const [resolvedSources, setResolvedSources] = useState([]);
   const [cibilBadge, setCibilBadge] = useState('');
   const [errors, setErrors] = useState({});
+
+  const routingSources = useMemo(
+    () => getRoutingSourcesForEntity(registryDetection),
+    [registryDetection],
+  );
 
   // Pool assignment state
   const [seniorIds, setSeniorIds] = useState(() =>
@@ -103,12 +121,23 @@ export default function OnboardClient() {
   };
 
   const handleFetchRegistry = async () => {
+    const check = identifyEntity(registryQuery, { blurred: true });
+    if (registryQuery && !check.isValid) {
+      toast({
+        priority: 'HIGH',
+        title: 'Invalid Identifier Format',
+        body: check.errorMessage || 'Please enter a valid 10-character PAN or 21-character CIN before querying the registry.',
+      });
+      return;
+    }
+
     setFetching(true);
     setResolvedSources([]);
     const profile = await fetchRegistry(registryQuery, (stepKey) => {
       setResolvedSources((prev) => [...prev, stepKey]);
     });
     const nextSeq = String((db.caseSeq || 190) + 1).padStart(4, '0');
+    const routeSummary = check.isValid && check.routeLabel ? ` [Route: ${check.routeLabel}]` : '';
     setData({
       client: { ...emptyCase().client, ...profile.client },
       lender: { ...emptyCase().lender, ...profile.lender },
@@ -119,14 +148,15 @@ export default function OnboardClient() {
         forum: profile.legal?.forum || FORUMS[0],
         forumCaseNo: profile.legal?.forumCaseNo || `OA/${nextSeq}/2026`,
       },
-      notes: `Auto-populated via Federated CBS / CIBIL / MCA21 Registry (${profile.cibil || 'Verified'}).`,
+      sop: { ...emptyCase().sop, ...(profile.sop || {}) },
+      notes: `Auto-populated via Federated Registry (${profile.cibil || 'Verified'})${routeSummary}.`,
     });
     setCibilBadge(profile.cibil || 'CMR-7 Verified');
     setErrors({});
     setFetching(false);
     toast({
       title: 'Registry Fetch Complete',
-      body: `Populated ${profile.client.name} (${profile.lender.bank}) from CBS, CIBIL Commercial & MCA21.`,
+      body: `Populated ${profile.client.name} (${profile.lender.bank})${check.isValid ? ` via ${check.routeLabel}` : ' from CBS, CIBIL Commercial & MCA21'}.`,
     });
   };
 
@@ -243,37 +273,74 @@ export default function OnboardClient() {
       {/* Federated CBS / CIBIL / MCA Registry Auto-Populate Console */}
       <section className="relative panel p-6 border-l-[3px] border-l-[#B5893D] dark:border-l-[#C89D4F] animate-rise">
         <CornerBrackets />
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <GoldPill>
-                <Database size={11} className="text-[#B5893D] dark:text-[#C89D4F]" />
-                FEDERATED REGISTRY CONNECTOR
-              </GoldPill>
-              {cibilBadge && (
-                <span className="font-mono text-[10px] tracking-[0.12em] uppercase px-2 py-0.5 border border-[#A3D9C6] bg-[#EFFAF5] text-[#18795B] dark:border-[#1E4638] dark:bg-[#11241E] dark:text-[#4CC39A]">
-                  {cibilBadge}
-                </span>
-              )}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <GoldPill>
+                  <Database size={11} className="text-[#B5893D] dark:text-[#C89D4F]" />
+                  FEDERATED REGISTRY CONNECTOR
+                </GoldPill>
+                {cibilBadge && (
+                  <span className="font-mono text-[10px] tracking-[0.12em] uppercase px-2 py-0.5 border border-[#A3D9C6] bg-[#EFFAF5] text-[#18795B] dark:border-[#1E4638] dark:bg-[#11241E] dark:text-[#4CC39A]">
+                    {cibilBadge}
+                  </span>
+                )}
+              </div>
+              <h2 className="text-[17px] font-bold tracking-tight text-[#181210] dark:text-[#F4EFE6] mt-2">
+                Fetch / Auto-Populate from CBS / CIBIL / MCA Registry
+              </h2>
+              <p className="text-[12px] text-[#6E655F] dark:text-[#9E9289] mt-0.5">
+                Type a 10-character Income Tax PAN or 21-character MCA21 CIN for real-time entity detection &amp; downstream routing (or leave blank to cycle verified mandates).
+              </p>
             </div>
-            <h2 className="text-[17px] font-bold tracking-tight text-[#181210] dark:text-[#F4EFE6] mt-2">
-              Fetch / Auto-Populate from CBS / CIBIL / MCA Registry
-            </h2>
-            <p className="text-[12px] text-[#6E655F] dark:text-[#9E9289] mt-0.5">
-              Query by Borrower Name, PAN, or CIN (or leave blank to cycle verified Indian corporate restructuring mandates).
-            </p>
+
+
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
-            <input
+          {/* Sample Identifier Quick-Test Presets */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="micro !text-[9px] mr-1">Test Presets:</span>
+            {SAMPLE_IDENTIFIERS.map((s) => (
+              <button
+                key={s.value}
+                type="button"
+                onClick={() => setRegistryQuery(s.value)}
+                className={cx(
+                  'h-6 px-2 font-mono text-[9px] tracking-[0.08em] uppercase border transition-colors',
+                  registryQuery === s.value
+                    ? 'border-[#B5893D] bg-[#FBF5E8] text-[#7A5A22] dark:border-[#C89D4F] dark:bg-[#1F1610] dark:text-[#C89D4F]'
+                    : 'border-[#DED6C6] bg-[#F7F5F0] text-[#5A5048] hover:border-[#C59B52] dark:border-[#2C201C] dark:bg-[#140D0B] dark:text-[#9E9289]',
+                )}
+              >
+                {s.label}: {s.value}
+              </button>
+            ))}
+            {registryQuery && (
+              <button
+                type="button"
+                onClick={() => setRegistryQuery('')}
+                className="h-6 px-2 font-mono text-[9px] uppercase text-[#9A3A22] dark:text-[#E58A6F] hover:underline"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          {/* Full-Width Real-Time Identifier Input Row */}
+          <div className="w-full">
+            <IdentifierInput
               id="registry-query-input"
-              type="text"
               value={registryQuery}
-              onChange={(e) => setRegistryQuery(e.target.value)}
-              placeholder="Optional PAN / CIN / Name (e.g. Deccan, Konark)…"
-              className="field h-11 sm:w-72 bg-white dark:bg-[#140D0B]"
+              onChange={(sanitized) => setRegistryQuery(sanitized)}
+              expectedType="ANY"
+              maxLength={21}
+              placeholder="Enter 10-char PAN or 21-char CIN…"
+              inputClassName="h-11 w-full bg-white dark:bg-[#140D0B]"
+              containerClassName="w-full"
             />
-            <button
+          </div>
+          <button
               type="button"
               id="btn-fetch-registry"
               disabled={fetching}
@@ -285,21 +352,23 @@ export default function OnboardClient() {
                 ? 'Querying CBS · CIBIL · MCA21…'
                 : 'Fetch / Auto-Populate from CBS / CIBIL / MCA Registry'}
             </button>
-          </div>
         </div>
 
         {/* Source Resolution Indicators */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 pt-4 border-t border-[#EFEAE1] dark:border-[#261B18]">
-          {REGISTRY_SOURCES.map((src) => {
+          {routingSources.map((src) => {
             const done = resolvedSources.includes(src.key);
+            const skipped = src.skipped;
             return (
               <div
                 key={src.key}
                 className={cx(
                   'p-2.5 border flex items-center justify-between transition-colors',
-                  done
-                    ? 'border-[#A3D9C6] bg-[#EFFAF5] dark:border-[#1E4638] dark:bg-[#11241E]'
-                    : 'border-[#E4DEC9] bg-[#F7F5F0] dark:border-[#2C201C] dark:bg-[#140D0B]',
+                  skipped
+                    ? 'border-dashed border-[#DED6C6] bg-[#F7F5F0]/50 opacity-65 dark:border-[#2C201C] dark:bg-[#140D0B]/40'
+                    : done
+                      ? 'border-[#A3D9C6] bg-[#EFFAF5] dark:border-[#1E4638] dark:bg-[#11241E]'
+                      : 'border-[#E4DEC9] bg-[#F7F5F0] dark:border-[#2C201C] dark:bg-[#140D0B]',
                 )}
               >
                 <div>
@@ -309,12 +378,14 @@ export default function OnboardClient() {
                   <div className="text-[11px] text-[#6E655F] dark:text-[#8A7E74]">{src.detail}</div>
                 </div>
                 <span className={cx(
-                  'font-mono text-[9px] tracking-[0.14em] uppercase px-2 py-0.5 border',
-                  done
-                    ? 'border-[#18795B] text-[#18795B] dark:border-[#4CC39A] dark:text-[#4CC39A]'
-                    : 'border-[#DED6C6] text-[#8C8177] dark:border-[#3A2B25]',
+                  'font-mono text-[9px] tracking-[0.14em] uppercase px-2 py-0.5 border whitespace-nowrap',
+                  skipped
+                    ? 'border-[#E9C38C] bg-[#FDF3E3] text-[#9A5B0E] dark:border-[#6A4416] dark:bg-[#26180A] dark:text-[#F0A548]'
+                    : done
+                      ? 'border-[#18795B] text-[#18795B] dark:border-[#4CC39A] dark:text-[#4CC39A]'
+                      : 'border-[#DED6C6] text-[#8C8177] dark:border-[#3A2B25]',
                 )}>
-                  {done ? '✓ SYNCED' : 'STANDBY'}
+                  {skipped ? 'SKIPPED' : done ? '✓ SYNCED' : 'STANDBY'}
                 </span>
               </div>
             );
@@ -352,34 +423,32 @@ export default function OnboardClient() {
             id="f-client-pan"
             label="Permanent Account Number (PAN)"
             req
-            hint="10-char Income Tax PAN (e.g. AADCD8823K)"
             error={errors['client.pan']}
           >
-            <input
+            <IdentifierInput
               id="f-client-pan"
-              type="text"
+              expectedType="PAN"
               maxLength={10}
               value={data.client.pan}
-              onChange={(e) => setField('client', 'pan', e.target.value.toUpperCase())}
+              onChange={(val) => setField('client', 'pan', val)}
               placeholder="AADCD8823K"
-              className={cx('field uppercase', errors['client.pan'] && 'field-invalid')}
+              externalError={errors['client.pan']}
             />
           </FormField>
 
           <FormField
             id="f-client-cin"
             label="Corporate Identity Number (CIN)"
-            hint="21-char MCA21 CIN (optional for retail borrowers)"
             error={errors['client.cin']}
           >
-            <input
+            <IdentifierInput
               id="f-client-cin"
-              type="text"
+              expectedType="CIN"
               maxLength={21}
               value={data.client.cin}
-              onChange={(e) => setField('client', 'cin', e.target.value.toUpperCase())}
-              placeholder="L01403TN2006PLC061287"
-              className={cx('field uppercase', errors['client.cin'] && 'field-invalid')}
+              onChange={(val) => setField('client', 'cin', val)}
+              placeholder="U72900KA2020PTC123456"
+              externalError={errors['client.cin']}
             />
           </FormField>
 
@@ -976,6 +1045,150 @@ export default function OnboardClient() {
               ))}
             </div>
           </div>
+        </div>
+      </SectionCard>
+
+      {/* Section 5: Resolve 360 Post-Sales SOP & Deferment Profile */}
+      <SectionCard
+        id="sec-resolve360-sop"
+        code="§ 05"
+        title="Resolve 360 Post-Sales SOP & Deferment Profile (Steps 1–12)"
+        subtitle="Record EMI deferment reason (Step 6), preferred meeting location (Steps 8–9), family members (Annexure B), call forwarding (Step 10), and ₹2,999/- onboarding fee & security cheque particulars (Step 1)."
+        complete={Boolean(data.sop?.defermentReason && data.sop?.preferredLocation)}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <FormField
+            id="f-sop-reason"
+            label="Reason for EMI Deferment (Step 6)"
+            hint="Feeds Intimation, Loan Recall, Demand & Section 21 templates"
+            className="lg:col-span-2"
+          >
+            <input
+              id="f-sop-reason"
+              type="text"
+              value={data.sop?.defermentReason || ''}
+              onChange={(e) => setField('sop', 'defermentReason', e.target.value)}
+              placeholder="e.g. Sudden loss of employment / medical emergency / business loss & multiple EMI obligations"
+              className="field font-sans"
+            />
+          </FormField>
+
+          <FormField
+            id="f-sop-parent"
+            label="S/o · D/o · W/o (Parent / Spouse Name)"
+            hint="Used in Step 9 Letter of Authorization"
+          >
+            <input
+              id="f-sop-parent"
+              type="text"
+              value={data.sop?.parentOrSpouseName || ''}
+              onChange={(e) => setField('sop', 'parentOrSpouseName', e.target.value)}
+              placeholder="e.g. Shri Motilal"
+              className="field font-sans"
+            />
+          </FormField>
+
+          <FormField
+            id="f-sop-details"
+            label="Client-Specific Hardship Circumstances (Step 6)"
+            className="md:col-span-2 lg:col-span-3"
+          >
+            <input
+              id="f-sop-details"
+              type="text"
+              value={data.sop?.defermentDetails || ''}
+              onChange={(e) => setField('sop', 'defermentDetails', e.target.value)}
+              placeholder="Detailed facts giving rise to the financial difficulty for bank-wise intimation notices"
+              className="field font-sans"
+            />
+          </FormField>
+
+          <FormField
+            id="f-sop-location"
+            label="Preferred Physical Meeting Location (Steps 8–9)"
+            className="lg:col-span-2"
+          >
+            <input
+              id="f-sop-location"
+              type="text"
+              value={data.sop?.preferredLocation || ''}
+              onChange={(e) => setField('sop', 'preferredLocation', e.target.value)}
+              placeholder="e.g. VC & Associates, C/o 91 Springboard, Level 2, Augusta Point, Sector 53, Gurugram – 122002"
+              className="field font-sans"
+            />
+          </FormField>
+
+          <FormField
+            id="f-sop-forwarding"
+            label="Assigned Call Forwarding Number (Step 10)"
+          >
+            <input
+              id="f-sop-forwarding"
+              type="text"
+              value={data.sop?.callForwardingNo || ''}
+              onChange={(e) => setField('sop', 'callForwardingNo', e.target.value)}
+              placeholder="+91 90356 73295"
+              className="field"
+            />
+          </FormField>
+
+          <FormField
+            id="f-sop-family"
+            label="Family Members List (Step 5 Annexure B & Family Declaration)"
+            className="lg:col-span-2"
+          >
+            <input
+              id="f-sop-family"
+              type="text"
+              value={data.sop?.familyMembers || ''}
+              onChange={(e) => setField('sop', 'familyMembers', e.target.value)}
+              placeholder="e.g. Mrs. Sunita (Wife), Mr. Rohan (Son), Ms. Neha (Daughter)"
+              className="field font-sans"
+            />
+          </FormField>
+
+          <FormField
+            id="f-sop-contact"
+            label="Registered Further Contact (Step 5)"
+          >
+            <input
+              id="f-sop-contact"
+              type="text"
+              value={data.sop?.furtherContact || ''}
+              onChange={(e) => setField('sop', 'furtherContact', e.target.value)}
+              placeholder="Nischal (Settlement Officer) — +91 90356 73295"
+              className="field font-sans"
+            />
+          </FormField>
+
+          <FormField
+            id="f-sop-fee"
+            label="Onboarding Fee Status (Step 1)"
+          >
+            <input
+              id="f-sop-fee"
+              type="text"
+              value={data.sop?.onboardingFee || ''}
+              onChange={(e) => setField('sop', 'onboardingFee', e.target.value)}
+              placeholder="₹ 2,999/- Paid"
+              className="field font-sans"
+            />
+          </FormField>
+
+          <FormField
+            id="f-sop-cheques"
+            label="Security Cheques Recorded (Step 1 · Annexure F)"
+            className="lg:col-span-2"
+          >
+            <input
+              id="f-sop-cheques"
+              type="text"
+              value={data.sop?.securityCheques || ''}
+              onChange={(e) => setField('sop', 'securityCheques', e.target.value)}
+              placeholder="2 Security PDCs Recorded in Client Agreement"
+              className="field font-sans"
+            />
+          </FormField>
         </div>
       </SectionCard>
 
