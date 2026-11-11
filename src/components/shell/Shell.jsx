@@ -118,14 +118,14 @@ function NotificationBell() {
 }
 
 const NAV = [
-  { to: '/home', label: "What's on your Mind", icon: House, code: '00' },
-  { to: '/onboard', label: 'Onboard Client', icon: FilePlus2, code: '01', perm: 'case.create' },
-  { to: '/cases', label: 'Cases & Settlements', icon: FolderSearch, code: '02' },
-  { to: '/docx', label: 'DOCX Previewer', icon: FileText, code: '03' },
-  { to: '/users', label: 'Manage Users', icon: Users, code: '04', perm: 'users.manage' },
-  { to: '/requests', label: 'Requests & Approvals', icon: Inbox, code: '05', perm: 'requests.view', badge: true },
-  { to: '/audit', label: 'Audit Logger', icon: ScrollText, code: '06', perm: 'audit.view' },
-  { to: '/notifications', label: 'Notification Console', icon: SlidersHorizontal, code: '07', perm: 'notifications.console' },
+  { to: '/home', label: "What's on your Mind", icon: House },
+  { to: '/onboard', label: 'Onboard Client', icon: FilePlus2, perm: 'case.create' },
+  { to: '/cases', label: 'Cases & Settlements', icon: FolderSearch },
+  { to: '/docx', label: 'DOCX Previewer', icon: FileText },
+  { to: '/users', label: 'Manage Users', icon: Users, perm: 'users.manage' },
+  { to: '/requests', label: 'Requests & Approvals', icon: Inbox, perm: 'requests.view', badge: true },
+  { to: '/audit', label: 'Audit Logger', icon: ScrollText, perm: 'audit.view' },
+  { to: '/notifications', label: 'Notification Console', icon: SlidersHorizontal, perm: 'notifications.console' },
 ];
 
 function SideNav() {
@@ -133,7 +133,7 @@ function SideNav() {
   const mine = db.requests.filter((r) => r.requesterId === user.id && r.status === 'PENDING').length;
   return (
     <nav aria-label="Primary" className="w-60 shrink-0 hidden lg:flex flex-col border-r bg-[#FBF9F4] border-[#E6DFD1] dark:bg-[#160E0D] dark:border-[#261B18]">
-      <div className="px-5 pt-6 pb-3 micro">Terminal Modules</div>
+      <div className="px-5 pt-6 pb-3 micro">Enclave Workspace</div>
       <ul className="flex-1">
         {NAV.filter((n) => !n.perm || can(n.perm)).map((n) => (
           <li key={n.to}>
@@ -147,7 +147,6 @@ function SideNav() {
                   : 'border-transparent text-[#5A5048] hover:bg-white/70 hover:text-[#181210] dark:text-[#8E8279] dark:hover:bg-[#1A1210] dark:hover:text-[#F4EFE6]',
               )}
             >
-              <span className="font-mono text-[10px] text-[#B0A596] dark:text-[#5E534C] w-4">{n.code}</span>
               <n.icon size={15} className="text-[#B5893D] dark:text-[#C89D4F]" />
               <span className="flex-1">{n.label}</span>
               {n.badge && pendingForMe.length > 0 && <span className="font-mono text-[10px] px-1.5 bg-[#B5893D] text-white dark:bg-[#C89D4F] dark:text-[#18110F]">{pendingForMe.length}</span>}

@@ -567,7 +567,7 @@ export default function DocxPreviewer() {
     return (
       <div>
         <PageHeader
-          code="MODULE 05 // RESOLVE 360 13-TEMPLATE ENGINE & PREVIEWER"
+          code="RESOLVE 360 DOCUMENT ENGINE & LIVE PREVIEWER"
           title="Resolve 360 Document Generation, Live Preview & Export Engine"
           subtitle="No accessible cases in your current RBAC pool."
         />
@@ -642,11 +642,11 @@ export default function DocxPreviewer() {
     if (kind === 'ANNEXURE_A') {
       text = `Welcome to Resolve 360! 🌟\n\nDear ${selectedCase.client.name},\nWe are delighted to welcome you to the Resolve 360 family. Thank you for trusting us to be your partner in managing and resolving your loan & credit card challenges.\n✅ Your journey toward a stress-free and legally protected financial life begins today.\n✅ Our team will ensure you receive the right guidance, support, and protection at every step.\n✅ Together, we'll work toward achieving the best possible settlements with complete transparency.\nIf you ever have any queries or need assistance, feel free to reach out here—our team is always ready to help.\nOnce again, welcome aboard, and thank you for choosing Resolve 360! 🙏✨`;
     } else {
-      text = `MESSAGE 1: Mr./Ms. ${selectedCase.client.name} ji\nIntroducing Your Dedicated Legal Contacts\nYour Advocate will be: ${leadSenior?.name || 'Adv. Vipin Choudhary'} (+91 90356 73295)\nAny further discussions: ${selectedCase.sop?.furtherContact || 'Nischal (Settlement Officer) — +91 90356 73295'}\nPlease feel free to connect with them directly for any assistance.\n\nMESSAGE 2: Hello Team,\nThis is to inform you that Mr./Ms. ${selectedCase.client.name} has explained the reasons for the non-payment of EMIs:\n----------------------------------------------\nAs per ${selectedCase.client.name}: ${selectedCase.sop?.defermentReason || formValues.defermentReason || 'Financial hardship'}\n-------------------\nPreferred Location: ${selectedCase.sop?.preferredLocation || formValues.preferredLocation || 'N/A'}\n------------------------------------\nFamily Members of ${selectedCase.client.name}:\n${selectedCase.sop?.familyMembers || 'N/A'}\n----------------------------------------------\nPlease draft their intimation and preferred location.`;
+      text = `Mr./Ms. ${selectedCase.client.name} ji\nIntroducing Your Dedicated Legal Contacts\nYour Advocate will be: ${leadSenior?.name || 'Adv. Vipin Choudhary'} (+91 90356 73295)\nAny further discussions: ${selectedCase.sop?.furtherContact || 'Nischal (Settlement Officer) — +91 90356 73295'}\nPlease feel free to connect with them directly for any assistance.\n\nHello Team,\nThis is to inform you that Mr./Ms. ${selectedCase.client.name} has explained the reasons for the non-payment of EMIs:\n----------------------------------------------\nAs per ${selectedCase.client.name}: ${selectedCase.sop?.defermentReason || formValues.defermentReason || 'Financial hardship'}\n-------------------\nPreferred Location: ${selectedCase.sop?.preferredLocation || formValues.preferredLocation || 'N/A'}\n------------------------------------\nFamily Members of ${selectedCase.client.name}:\n${selectedCase.sop?.familyMembers || 'N/A'}\n----------------------------------------------\nPlease draft their intimation and preferred location.`;
     }
     navigator.clipboard?.writeText(text).catch(() => {});
     toast({
-      title: kind === 'ANNEXURE_A' ? 'Copied SOP Step 4 Welcome Message' : 'Copied SOP Step 5 Group Intro & Deferment Brief',
+      title: kind === 'ANNEXURE_A' ? 'Copied Client Welcome Message' : 'Copied Legal Representation & Deferment Brief',
       body: 'Ready to paste into the client WhatsApp group.',
     });
   };
@@ -704,9 +704,9 @@ export default function DocxPreviewer() {
   return (
     <div className="space-y-6">
       <PageHeader
-        code="MODULE 05 // RESOLVE 360 13-TEMPLATE ENGINE & LIVE PREVIEWER"
+        code="RESOLVE 360 DOCUMENT ENGINE & LIVE PREVIEWER"
         title="Resolve 360 Document Generation, Preview & Export Engine"
-        subtitle="Select from the 13 official Resolve 360 Post-Sales SOP templates, customize template-specific variables in real time, inspect the exact formatted A4 preview, and export as DOCX or PDF."
+        subtitle="Select from the official Resolve 360 legal & client templates, customize template-specific variables in real time, inspect the exact formatted A4 preview, and export as DOCX or PDF."
         right={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -714,7 +714,7 @@ export default function DocxPreviewer() {
               onClick={() => setShowSopContext((s) => !s)}
               className="btn-ghost h-9 px-3 text-[10px]"
             >
-              <Layers size={13} /> {showSopContext ? 'Hide SOP Workflow Context' : 'Resolve 360 SOP Context (Steps 1–12)'}
+              <Layers size={13} /> {showSopContext ? 'Hide Workflow Context' : 'Resolve 360 Workflow Context'}
             </button>
             <button
               type="button"
@@ -728,7 +728,7 @@ export default function DocxPreviewer() {
               onClick={() => nav(`/cases?caseId=${selectedCase.id}`)}
               className="btn-gold h-9 px-3 text-[10px]"
             >
-              Edit Case &amp; SOP Data (Screen 6)
+              Edit Case &amp; Settlement Data
             </button>
           </div>
         }
@@ -765,19 +765,19 @@ export default function DocxPreviewer() {
         </div>
       )}
 
-      {/* Collapsible Resolve 360 Background SOP Operational Context (Steps 1–12 + Annexures A, B & D) */}
+      {/* Collapsible Resolve 360 Workflow Operational Context */}
       {showSopContext && (
         <section className="panel p-5 border-l-[3px] border-l-[#18795B] dark:border-l-[#4CC39A] space-y-4 animate-rise">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <GoldPill>RESOLVE 360 POST-SALES SOP · BACKGROUND OPERATIONAL FLOW</GoldPill>
+                <GoldPill>RESOLVE 360 WORKFLOW · OPERATIONAL BRIEF</GoldPill>
                 <span className="font-mono text-[10px] text-[#18795B] dark:text-[#4CC39A]">
-                  12-STEP WORKFLOW · ANNEXURES A, B &amp; D
+                  CLIENT ONBOARDING &amp; REPRESENTATION BRIEF
                 </span>
               </div>
               <h3 className="text-[15px] font-bold mt-1.5">
-                Active Mandate SOP Flow: {selectedCase.client.name} ({selectedCase.caseNo})
+                Active Mandate Workflow: {selectedCase.client.name} ({selectedCase.caseNo})
               </h3>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -786,14 +786,14 @@ export default function DocxPreviewer() {
                 onClick={() => handleCopyWhatsAppAnnexure('ANNEXURE_A')}
                 className="btn-ghost h-8 px-3 text-[10px]"
               >
-                <ClipboardCopy size={12} /> Copy Step 4 Welcome Msg (Annexure A)
+                <ClipboardCopy size={12} /> Copy Client Welcome Message
               </button>
               <button
                 type="button"
                 onClick={() => handleCopyWhatsAppAnnexure('ANNEXURE_B')}
                 className="btn-gold h-8 px-3 text-[10px]"
               >
-                <ClipboardCopy size={12} /> Copy Step 5 Legal Intro &amp; Deferment Msg (Annexure B)
+                <ClipboardCopy size={12} /> Copy Legal Intro &amp; Deferment Brief
               </button>
             </div>
           </div>
@@ -801,39 +801,39 @@ export default function DocxPreviewer() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[12px]">
             <div className="subpanel p-3.5 space-y-1.5">
               <div className="font-mono text-[10px] font-bold uppercase text-[#B5893D] dark:text-[#C89D4F]">
-                Steps 1–5 · Onboarding &amp; Group Setup
+                Onboarding &amp; Representation Setup
               </div>
               <div><strong>KYC:</strong> PAN {selectedCase.client.pan} · Aadhaar {selectedCase.client.aadhaar ? `XXXX-XXXX-${selectedCase.client.aadhaar}` : 'Redacted'}</div>
-              <div><strong>Onboarding Fee:</strong> {selectedCase.sop?.onboardingFee || '₹ 2,999/- Paid'}</div>
+              <div><strong>Onboarding Retainer:</strong> {selectedCase.sop?.onboardingFee || '₹ 2,999/- Paid'}</div>
               <div><strong>Security Cheques:</strong> {selectedCase.sop?.securityCheques || '2 Security PDCs Recorded'}</div>
               <div><strong>Assigned Advocate:</strong> {leadSenior?.name || 'Adv. Vipin Choudhary'}</div>
-              <div><strong>Further Contact:</strong> {selectedCase.sop?.furtherContact || 'Nischal (Settlement Officer)'}</div>
+              <div><strong>Settlement Contact:</strong> {selectedCase.sop?.furtherContact || 'Nischal (Settlement Officer)'}</div>
             </div>
 
             <div className="subpanel p-3.5 space-y-1.5">
               <div className="font-mono text-[10px] font-bold uppercase text-[#18795B] dark:text-[#4CC39A]">
-                Steps 6–9 · Deferment &amp; Intimations
+                Deferment &amp; Intimation Notices
               </div>
-              <div><strong>Step 6 Deferment Reason:</strong> {selectedCase.sop?.defermentReason || 'Recorded in Case File'}</div>
+              <div><strong>Deferment Reason:</strong> {selectedCase.sop?.defermentReason || 'Recorded in Case File'}</div>
               <div><strong>Preferred Location:</strong> {selectedCase.sop?.preferredLocation || selectedCase.client.address}</div>
-              <div><strong>Step 8:</strong> Client sends Templates #1 &amp; #2 from registered email ({selectedCase.client.email})</div>
-              <div><strong>Step 9 (+1 Week):</strong> Legal team sends Templates #3 &amp; #4 on VC &amp; Associates letterhead</div>
+              <div><strong>Client Dispatch:</strong> Intimation &amp; Preferred Location drafts sent from registered email ({selectedCase.client.email})</div>
+              <div><strong>Counsel Follow-Up:</strong> Representation &amp; Location notices sent on VC &amp; Associates letterhead</div>
             </div>
 
             <div className="subpanel p-3.5 space-y-1.5">
               <div className="font-mono text-[10px] font-bold uppercase text-[#9A3A22] dark:text-[#E58A6F]">
-                Steps 10–12 · Call Forwarding &amp; Escalations
+                Call Forwarding &amp; Legal Escalations
               </div>
-              <div><strong>Call Forwarding (Step 10):</strong> {selectedCase.sop?.callForwardingNo || '+91 90356 73295'}</div>
-              <div><strong>Family Protected (Annexure B):</strong> {selectedCase.sop?.familyMembers || 'Recorded'}</div>
-              <div><strong>Steps 11–12 Templates (#5–#13):</strong> C&amp;D Harassment, Family Declaration, Demand/Recall Replies, Sec 21 Arbitration, ODR Violation, Unauthorized Payments, Detailed OTS Proposal</div>
+              <div><strong>Call Forwarding:</strong> {selectedCase.sop?.callForwardingNo || '+91 90356 73295'}</div>
+              <div><strong>Protected Family:</strong> {selectedCase.sop?.familyMembers || 'Recorded'}</div>
+              <div><strong>Escalation &amp; Settlement Instruments:</strong> C&amp;D Harassment, Family Declaration, Demand/Recall Replies, Sec 21 Arbitration, ODR Violation, Unauthorized Payments, Detailed OTS Proposal</div>
             </div>
           </div>
 
-          {/* Annexure D: Bank-Wise Loan Details Table */}
+          {/* Bank-Wise Loan Details Table */}
           <div className="pt-2">
             <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#6E655F] dark:text-[#9E9289] mb-1.5">
-              SOP Step 7 · Annexure D — Client Bank-Wise Loan Details Table
+              Client Bank-Wise Loan Schedule
             </div>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse border border-[#DED6C6] dark:border-[#2C201C] text-[11px] font-mono">
@@ -867,7 +867,7 @@ export default function DocxPreviewer() {
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#EFEAE1] dark:border-[#261B18]">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#6E655F] dark:text-[#9E9289] mr-1 flex items-center gap-1">
-              <Filter size={11} /> SOP Workflow Stage:
+              <Filter size={11} /> Document Category:
             </span>
             {SOP_STAGES.map((st) => (
               <button
@@ -892,10 +892,10 @@ export default function DocxPreviewer() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
-          {/* 1. Active Case Selector */}
+          {/* Active Case Selector */}
           <div className="lg:col-span-3">
             <label htmlFor="docx-case-select" className="lbl !text-[10px] block mb-1.5">
-              1. Active Client / Mandate ({visibleCases.length} in Pool)
+              Active Client / Mandate ({visibleCases.length} in Pool)
             </label>
             <select
               id="docx-case-select"
@@ -911,10 +911,10 @@ export default function DocxPreviewer() {
             </select>
           </div>
 
-          {/* 2. 13-Template Selector Dropdown */}
+          {/* Template Selector Dropdown */}
           <div className="lg:col-span-5">
             <label htmlFor="docx-template-select" className="lbl !text-[10px] block mb-1.5">
-              2. Resolve 360 Official Document Template ({filteredTemplates.length} of 13 Shown)
+              Official Document Template ({filteredTemplates.length} Available)
             </label>
             <select
               id="docx-template-select"
@@ -926,7 +926,7 @@ export default function DocxPreviewer() {
                 <optgroup key={stage.id} label={stage.title}>
                   {RESOLVE_360_TEMPLATES.filter((t) => t.sopStage === stage.id).map((t) => (
                     <option key={t.id} value={t.id}>
-                      #{String(t.number).padStart(2, '0')} · {t.title} ({t.filename})
+                      {t.title} ({t.filename})
                     </option>
                   ))}
                 </optgroup>
@@ -1047,7 +1047,7 @@ export default function DocxPreviewer() {
               <div className="flex items-center gap-1.5">
                 <Sliders size={13} className="text-[#B5893D] dark:text-[#C89D4F]" />
                 <span className="lbl !text-[10px]">
-                  3. Dynamic Template Variables ({activeTemplate.fields.length})
+                  Dynamic Template Variables ({activeTemplate.fields.length})
                 </span>
               </div>
               <h3 className="text-[14px] font-bold text-[#181210] dark:text-[#F4EFE6] mt-1">
@@ -1183,7 +1183,7 @@ export default function DocxPreviewer() {
                     ) : (
                       <header className="pb-3 mb-5 border-b border-dashed border-[#DED6C6] dark:border-[#2C201C] flex items-center justify-between font-mono text-[10px] text-[#6E655F] dark:text-[#9E9289]">
                         <span>
-                          CLIENT REGISTERED EMAIL DRAFT (SOP STEP 8) · {selectedCase.client.email}
+                          CLIENT REGISTERED EMAIL DRAFT · {selectedCase.client.email}
                         </span>
                         <span className="text-[#18795B] dark:text-[#4CC39A] font-bold">
                           PAGE {String(pageNum).padStart(2, '0')} OF {String(totalPages).padStart(2, '0')}
@@ -1387,7 +1387,7 @@ export default function DocxPreviewer() {
                     </footer>
                   ) : (
                     <footer className="mt-10 pt-3 border-t border-[#DED6C6] dark:border-[#2C201C] flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.12em] text-[#7A7067] dark:text-[#8A7E74]">
-                      <span>RESOLVE 360 SOP STEP 8 · CLIENT EMAIL DISPATCH DRAFT</span>
+                      <span>RESOLVE 360 · CLIENT EMAIL DISPATCH DRAFT</span>
                       <span>BORROWER: {formValues.clientName || selectedCase.client.name}</span>
                     </footer>
                   )}

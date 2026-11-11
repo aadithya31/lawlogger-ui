@@ -10,7 +10,7 @@ import {
 } from '../components/ui/primitives';
 
 /**
- * Reusable User & Clearance Management content used both inside the Screen 3
+ * Reusable User & Clearance Management content used both inside the Home
  * "Manage Users" Drawer/Modal and the standalone `/users` route.
  */
 export function ManageUsersContent({ compact = false }) {
@@ -107,7 +107,7 @@ export function ManageUsersContent({ compact = false }) {
         {[
           { label: 'Total Signatories', val: db.users.length, sub: 'Enrolled identities' },
           { label: 'Active Clearances', val: db.users.filter((u) => u.active).length, sub: 'E2E MFA verified', emerald: true },
-          { label: 'Deactivated / Locked', val: db.users.filter((u) => !u.active).length, sub: 'Blocked at Screen 1', danger: true },
+          { label: 'Deactivated / Locked', val: db.users.filter((u) => !u.active).length, sub: 'Blocked at Auth Gateway', danger: true },
           { label: 'Active Case Pools', val: liveCases.length, sub: 'Scoped loan mandates' },
         ].map((k) => (
           <div key={k.label} className="subpanel p-3.5">
@@ -528,7 +528,7 @@ export default function ManageUsers() {
   return (
     <div>
       <PageHeader
-        code="MODULE 03 // USER & CLEARANCE GOVERNANCE"
+        code="IDENTITY & CLEARANCE GOVERNANCE"
         title="Manage Signatory Users & Case Pools"
         subtitle="Assign Senior Associates and Associates to Loan Settlement mandates, adjust RBAC clearance tiers, or revoke gateway credentials immediately."
       />

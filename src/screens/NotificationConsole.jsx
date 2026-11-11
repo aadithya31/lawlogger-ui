@@ -10,6 +10,7 @@ import { relTime } from '../data/fields';
 import {
   CornerBrackets, GoldPill, LockedBadge, PageHeader, RoleBadge, StatusChip, Toggle, cx,
 } from '../components/ui/primitives';
+import EmailTestForm from '../components/EmailTestForm';
 
 export default function NotificationConsole() {
   const {
@@ -33,7 +34,7 @@ export default function NotificationConsole() {
     return (
       <div className="space-y-6">
         <PageHeader
-          code="MODULE 07 // SCREEN 7 · NOTIFICATION TRIGGER CUSTOMIZATION CONSOLE"
+          code="ENCLAVE TELEMETRY // NOTIFICATION DISPATCH CONSOLE"
           title="Notification Trigger Customization Console"
           subtitle="Configure real-time in-app terminal alerts, email dispatches, and priority banners."
           right={<RoleBadge role={role} />}
@@ -122,7 +123,7 @@ export default function NotificationConsole() {
   return (
     <div className="space-y-6">
       <PageHeader
-        code="MODULE 07 // SCREEN 7 · NOTIFICATION TRIGGER CUSTOMIZATION CONSOLE"
+        code="ENCLAVE TELEMETRY // NOTIFICATION DISPATCH CONSOLE"
         title="Notification Trigger Customization Console"
         subtitle="Configure real-time event subscriptions for your signatory profile across In-App Terminal Alerts, Encrypted Email Dispatches, and Audio/Priority Banners."
         right={
@@ -192,13 +193,13 @@ export default function NotificationConsole() {
           <div>
             <div className="micro flex items-center gap-2">
               <span className="w-2 h-2 bg-[#B5893D] dark:bg-[#C89D4F]" />
-              LIVE TELEMETRY ROUTING MATRIX // 3 DELIVERY CHANNELS
+              LIVE TELEMETRY ROUTING MATRIX // MULTI-CHANNEL DELIVERY
             </div>
             <h2 className="text-[19px] font-bold tracking-tight text-[#181210] dark:text-[#F4EFE6] mt-1">
               Primary Enclave Event Triggers
             </h2>
             <p className="text-[12px] text-[#6E655F] dark:text-[#9E9289] mt-0.5">
-              Toggling any rule below immediately updates the live notification dispatcher across Screen 5 downloads, Screen 6 updates, and Screen 9 approvals.
+              Toggling any rule below immediately updates the live notification dispatcher across document exports, case settlement updates, and governance approvals.
             </p>
           </div>
           <GoldPill>
@@ -390,6 +391,18 @@ export default function NotificationConsole() {
           </div>
         )}
       </section>
+
+      {/* FastAPI Welcome Email Dispatch Form */}
+      <EmailTestForm
+        initialName={user?.name || ''}
+        initialEmail={user?.email || ''}
+        onSuccess={({ payload }) => {
+          toast({
+            title: 'Welcome Email Dispatched',
+            body: `FastAPI notification sent to ${payload.name} (${payload.email}).`,
+          });
+        }}
+      />
 
       {/* Live Recent Dispatches Feed for Current User */}
       <section className="panel p-6 space-y-4">

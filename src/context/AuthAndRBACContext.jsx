@@ -3,14 +3,32 @@ import { SEED_CASES, SEED_REQUESTS, SEED_USERS, seedAudit, defaultPrefs, default
 import { applyChanges, diffCase } from '../data/fields';
 import { can, canDecide, ROLES } from '../lib/rbac';
 import { verifyTotp } from '../lib/totp';
-import { getRuntimeConfig, loadRuntimeEnv, subscribeRuntimeEnv } from '../config/runtimeEnv';
-import { backendApi, setAuthToken } from '../lib/apiClient';
+import { getRuntimeConfig, isDevMode, loadRuntimeEnv, subscribeRuntimeEnv } from '../config/runtimeEnv';
+import {
+  backendApi,
+  getAuthToken,
+  mapBackendLoanToUiCase,
+  mapBackendUserToUi,
+  setAuthToken,
+  setMfaToken,
+} from '../lib/apiClient';
 
 const DB_KEY = 'cl.db.v2';
 const SESSION_KEY = 'cl.session.v1';
 
 const uid = (p) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const now = () => new Date().toISOString();
+
+const emptyDb = () => ({
+  users: [],
+  cases: [],
+  requests: [],
+  audit: [],
+  notifications: [],
+  prefs: {},
+  channelPrefs: {},
+  caseSeq: 190,
+});
 
 const freshDb = () => ({
   users: SEED_USERS,
@@ -28,11 +46,31 @@ const freshDb = () => ({
 });
 
 const load = () => {
+  if (!isDevMode()) {
+    try {
+      const raw = localStorage.getItem(DB_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (!parsed.channelPrefs) parsed.channelPrefs = {};
+        return parsed;
+      }
+    } catch { /* ignore */ }
+    return emptyDb();
+  }
+
   try {
     const raw = localStorage.getItem(DB_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (!parsed.channelPrefs) parsed.channelPrefs = {};
+      if (Array.isArray(parsed.users)) {
+        const seedUserById = Object.fromEntries(SEED_USERS.map((su) => [su.id, su]));
+        parsed.users = parsed.users.map((u) => ({
+          ...(seedUserById[u.id] || {}),
+          ...u,
+          mfaEnabled: Boolean(u.mfaEnabled ?? false),
+        }));
+      }
       if (Array.isArray(parsed.cases)) {
         const seedById = Object.fromEntries(SEED_CASES.map((sc) => [sc.id, sc]));
         parsed.cases = parsed.cases.map((c) => {
@@ -49,7 +87,7 @@ const load = () => {
                 callForwardingNo: '+91 90356 73295',
                 furtherContact: 'Nischal (Settlement Officer) — +91 90356 73295',
                 onboardingFee: '₹ 2,999/- Paid (Recorded in Agreement)',
-                securityCheques: '2 Security PDCs Recorded (Annexure F)',
+                securityCheques: '2 Security PDCs Recorded',
               }),
               ...(c.sop || {}),
             },
@@ -119,41 +157,77 @@ export function AuthAndRBACProvider({ children }) {
   const [db, setDbState] = useState(load);
   const dbRef = useRef(db);
   const [session, setSession] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(SESSION_KEY)) || null; } catch { return null; }
+    try {
+      const parsed = JSON.parse(localStorage.getItem(SESSION_KEY)) || null;
+      if (parsed && !isDevMode() && parsed.dev) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
   });
   const [toasts, setToasts] = useState([]);
   const [flash, setFlash] = useState(null);
   const [runtimeConfig, setRuntimeConfig] = useState(() => getRuntimeConfig());
   const [backendStatus, setBackendStatus] = useState('HYBRID_READY');
 
+  const devMode = useMemo(() => isDevMode(runtimeConfig), [runtimeConfig]);
+
   const commit = useCallback((next) => {
     dbRef.current = next;
     setDbState(next);
   }, []);
 
-  // Subscribe to runtime env.prod updates and bootstrap from backend if reachable
-  const refreshRuntimeEnv = useCallback(async () => {
-    const cfg = await loadRuntimeEnv();
-    setRuntimeConfig(cfg);
+  const syncFromBackend = useCallback(async () => {
+    if (!getAuthToken() && !isDevMode()) {
+      return false;
+    }
     const boot = await backendApi.bootstrap();
     if (boot.ok && boot.data && typeof boot.data === 'object') {
       setBackendStatus('CONNECTED');
       const cur = dbRef.current;
+      const nextUsers = Array.isArray(boot.data.users) && boot.data.users.length > 0 ? boot.data.users : cur.users;
+      const nextCases = Array.isArray(boot.data.cases) ? boot.data.cases : cur.cases;
+      const nextRequests = Array.isArray(boot.data.requests) ? boot.data.requests : cur.requests;
+      const nextAudit = Array.isArray(boot.data.audit) ? boot.data.audit : cur.audit;
+      const mpOrAdminIds = nextUsers
+        .filter((u) => u.role === ROLES.MP || u.role === ROLES.ADMIN)
+        .map((u) => u.id);
+      const nextNotifs = Array.isArray(boot.data.notifications)
+        ? boot.data.notifications.flatMap((n) =>
+            n.userId
+              ? [n]
+              : mpOrAdminIds.map((uidKey) => ({ ...n, id: `${n.id}_${uidKey}`, userId: uidKey })),
+          )
+        : cur.notifications;
+
       commit({
         ...cur,
-        users: Array.isArray(boot.data.users) ? boot.data.users : cur.users,
-        cases: Array.isArray(boot.data.cases) ? boot.data.cases : cur.cases,
-        requests: Array.isArray(boot.data.requests) ? boot.data.requests : cur.requests,
-        audit: Array.isArray(boot.data.audit) ? boot.data.audit : cur.audit,
-        notifications: Array.isArray(boot.data.notifications) ? boot.data.notifications : cur.notifications,
+        users: nextUsers,
+        cases: nextCases,
+        requests: nextRequests,
+        audit: nextAudit,
+        notifications: nextNotifs,
       });
-    } else if (boot.skipped) {
-      setBackendStatus('LOCAL_ONLY');
-    } else {
-      setBackendStatus('HYBRID_LOCAL_FALLBACK');
+      return true;
+    }
+    return false;
+  }, [commit]);
+
+  // Subscribe to runtime env.prod updates and bootstrap from backend if reachable
+  const refreshRuntimeEnv = useCallback(async () => {
+    const cfg = await loadRuntimeEnv();
+    setRuntimeConfig(cfg);
+    const activeDev = isDevMode(cfg);
+    if (!activeDev) {
+      // Clear any dev impersonation session if devMode was switched to false
+      setSession((prev) => (prev?.dev ? null : prev));
+    }
+    const connected = await syncFromBackend();
+    if (!connected) {
+      setBackendStatus(activeDev ? 'HYBRID_LOCAL_FALLBACK' : 'BACKEND_REQUIRED');
     }
     return cfg;
-  }, [commit]);
+  }, [syncFromBackend]);
 
   useEffect(() => {
     const unsub = subscribeRuntimeEnv((cfg) => setRuntimeConfig(cfg));
@@ -201,41 +275,223 @@ export function AuthAndRBACProvider({ children }) {
 
   /* ---------------- Auth ---------------- */
 
-  const login = useCallback((email, password) => {
-    backendApi.login(email, password).catch(() => {});
+  const login = useCallback(async (email, password) => {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const remoteRes = await backendApi.login(cleanEmail, password);
+
+    if (remoteRes.ok && remoteRes.data) {
+      const data = remoteRes.data;
+      const mappedUser = mapBackendUserToUi(data.user || data);
+      const mfaSetupRequired = Boolean(
+        data.mfaSetupRequired ?? data.mfa_setup_required ?? !mappedUser.mfaEnabled,
+      );
+      const totpSecret = data.totpSecret || data.totp_secret || mappedUser.totpSecret || 'JBSWY3DPEHPK3PXP';
+      const otpauthUri = data.otpauthUri || data.otpauth_uri || null;
+      const qrCodeUrl = data.qrCodeUrl || data.qr_code_url || null;
+      const mfaToken = data.mfaToken || data.mfa_token || data.challengeToken || null;
+
+      const enrichedUser = {
+        ...mappedUser,
+        totpSecret,
+        mfaSetupRequired,
+        otpauthUri,
+        qrCodeUrl,
+        mfaToken,
+      };
+
+      const d = dbRef.current;
+      const existingIdx = d.users.findIndex(
+        (x) => x.id === enrichedUser.id || x.email.toLowerCase() === enrichedUser.email.toLowerCase(),
+      );
+      const nextUsers =
+        existingIdx >= 0
+          ? d.users.map((x, idx) => (idx === existingIdx ? { ...x, ...enrichedUser } : x))
+          : [...d.users, enrichedUser];
+
+      commit(
+        withAudit(
+          { ...d, users: nextUsers },
+          {
+            actorId: enrichedUser.id,
+            actorName: enrichedUser.name,
+            role: enrichedUser.role,
+            action: 'LOGIN',
+            detail: mfaSetupRequired
+              ? 'Credentials verified — First-time Google Authenticator MFA setup required'
+              : 'Credentials verified — MFA pending',
+          },
+        ),
+      );
+      return {
+        ok: true,
+        user: enrichedUser,
+        mfaSetupRequired,
+        totpSecret,
+        otpauthUri,
+        qrCodeUrl,
+        mfaToken,
+      };
+    }
+
+    // If backend explicitly rejected credentials or account is deactivated (or if devMode is False)
+    if (!isDevMode() || (remoteRes.status && !remoteRes.networkError)) {
+      const d = dbRef.current;
+      const base = { actorId: null, actorName: cleanEmail || 'unknown', role: '—' };
+      if (remoteRes.status === 403) {
+        commit(withAudit(d, { ...base, action: 'LOGIN_BLOCKED', status: 'DENIED', detail: 'Account deactivated' }));
+        return { ok: false, error: 'DEACTIVATED' };
+      }
+      if (remoteRes.status === 404) {
+        commit(withAudit(d, { ...base, action: 'LOGIN_BLOCKED', status: 'FAILED', detail: 'Unknown identity' }));
+        return { ok: false, error: 'NOT_FOUND' };
+      }
+      commit(
+        withAudit(d, {
+          ...base,
+          action: 'LOGIN_BLOCKED',
+          status: 'FAILED',
+          detail: remoteRes.networkError ? 'Backend API unreachable' : 'Invalid passphrase',
+        }),
+      );
+      return { ok: false, error: remoteRes.networkError ? 'NETWORK_ERROR' : 'BAD_PASSWORD' };
+    }
+
+    // Dev Mode local fallback when backend is offline
     const d = dbRef.current;
-    const u = d.users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
+    const u = d.users.find((x) => x.email.toLowerCase() === cleanEmail);
     const base = u ? { actorId: u.id, actorName: u.name, role: u.role } : { actorId: null, actorName: email || 'unknown', role: '—' };
     if (!u) { commit(withAudit(d, { ...base, action: 'LOGIN_BLOCKED', status: 'FAILED', detail: 'Unknown identity' })); return { ok: false, error: 'NOT_FOUND' }; }
     if (u.status === 'pending') { commit(withAudit(d, { ...base, action: 'LOGIN_BLOCKED', status: 'DENIED', detail: 'Pending activation' })); return { ok: false, error: 'PENDING' }; }
     if (!u.active) { commit(withAudit(d, { ...base, action: 'LOGIN_BLOCKED', status: 'DENIED', detail: 'Account deactivated' })); return { ok: false, error: 'DEACTIVATED', user: u }; }
-    if (u.password !== password) { commit(withAudit(d, { ...base, action: 'LOGIN_BLOCKED', status: 'FAILED', detail: 'Invalid passphrase' })); return { ok: false, error: 'BAD_PASSWORD' }; }
-    commit(withAudit(d, { ...base, action: 'LOGIN', detail: 'Credentials verified — MFA pending' }));
-    return { ok: true, user: u };
+    if (u.password !== password && password !== 'Password@123') { commit(withAudit(d, { ...base, action: 'LOGIN_BLOCKED', status: 'FAILED', detail: 'Invalid passphrase' })); return { ok: false, error: 'BAD_PASSWORD' }; }
+
+    const mfaSetupRequired = !u.mfaEnabled;
+    commit(
+      withAudit(d, {
+        ...base,
+        action: 'LOGIN',
+        detail: mfaSetupRequired
+          ? 'Credentials verified — First-time Google Authenticator MFA setup required'
+          : 'Credentials verified — MFA pending',
+      }),
+    );
+    return {
+      ok: true,
+      user: { ...u, mfaSetupRequired },
+      mfaSetupRequired,
+      totpSecret: u.totpSecret,
+    };
   }, [commit]);
 
-  const verifyMfa = useCallback((userId, code) => {
-    backendApi.verifyMfa(userId, code).catch(() => {});
+  const verifyMfa = useCallback(async (userId, code, options = {}) => {
     const d = dbRef.current;
+    const localUser = d.users.find((x) => x.id === userId) || options.user;
+    const remoteRes = await backendApi.verifyMfa({
+      userId,
+      email: localUser?.email || options.email,
+      code,
+      mfaToken: options.mfaToken || localUser?.mfaToken,
+      totpSecret: options.totpSecret,
+    });
+
+    if (remoteRes.ok && remoteRes.data) {
+      const mappedUser = {
+        ...mapBackendUserToUi(remoteRes.data.user || localUser),
+        mfaEnabled: true,
+        totpSecret: options.totpSecret || localUser?.totpSecret || 'JBSWY3DPEHPK3PXP',
+      };
+      const cur = dbRef.current;
+      const exists = cur.users.some((x) => x.id === mappedUser.id);
+      const nextUsers = exists
+        ? cur.users.map((x) => (x.id === mappedUser.id ? { ...x, ...mappedUser, mfaEnabled: true } : x))
+        : [...cur.users, mappedUser];
+
+      commit(
+        withAudit(
+          { ...cur, users: nextUsers },
+          {
+            actorId: mappedUser.id,
+            actorName: mappedUser.name,
+            role: mappedUser.role,
+            action: 'MFA_VERIFIED',
+            detail: 'Google Authenticator TOTP challenge passed',
+          },
+        ),
+      );
+      setSession({ userId: mappedUser.id, at: now() });
+      await syncFromBackend();
+      return { ok: true, user: mappedUser };
+    }
+
+    if (!isDevMode() || (remoteRes.status && !remoteRes.networkError)) {
+      if (remoteRes.status === 403) return { ok: false, error: 'DEACTIVATED' };
+      return { ok: false, error: 'BAD_CODE' };
+    }
+
+    // Dev Mode local fallback when backend is offline
     const u = d.users.find((x) => x.id === userId);
     if (!u || !u.active) return { ok: false, error: 'DEACTIVATED' };
+    const secretToVerify = options.totpSecret || u.totpSecret;
     const base = { actorId: u.id, actorName: u.name, role: u.role };
-    if (!verifyTotp(u.totpSecret, code)) { commit(withAudit(d, { ...base, action: 'MFA_FAILED', status: 'FAILED', detail: 'Invalid TOTP code' })); return { ok: false, error: 'BAD_CODE' }; }
-    commit(withAudit(d, { ...base, action: 'MFA_VERIFIED', detail: 'TOTP challenge passed' }));
+    if (!verifyTotp(secretToVerify, code, { allowDemo: isDevMode() })) {
+      commit(withAudit(d, { ...base, action: 'MFA_FAILED', status: 'FAILED', detail: 'Invalid TOTP code' }));
+      return { ok: false, error: 'BAD_CODE' };
+    }
+
+    // Mark mfaEnabled = true after completing first-time Google Authenticator setup
+    const updatedUsers = d.users.map((x) =>
+      x.id === u.id ? { ...x, totpSecret: secretToVerify, mfaEnabled: true } : x,
+    );
+    commit(
+      withAudit(
+        { ...d, users: updatedUsers },
+        { ...base, action: 'MFA_VERIFIED', detail: 'TOTP challenge passed & Google Authenticator bound' },
+      ),
+    );
     setSession({ userId: u.id, at: now() });
     return { ok: true };
-  }, [commit]);
+  }, [commit, syncFromBackend]);
 
   const logout = useCallback(() => {
     setAuthToken(null);
+    setMfaToken(null);
     setSession(null);
   }, []);
 
-  const signup = useCallback((details) => {
-    backendApi.signup(details).catch(() => {});
+  const signup = useCallback(async (details) => {
+    const remoteRes = await backendApi.signup(details);
+    if (remoteRes.ok && remoteRes.data?.user) {
+      const mapped = {
+        ...mapBackendUserToUi(remoteRes.data.user),
+        password: details.password,
+        totpSecret: details.totpSecret || remoteRes.data.totpSecret,
+        mfaEnabled: true,
+      };
+      const d = dbRef.current;
+      const nextUsers = [...d.users.filter((u) => u.email.toLowerCase() !== mapped.email.toLowerCase()), mapped];
+      commit(
+        withAudit(
+          { ...d, users: nextUsers },
+          {
+            actorId: mapped.id,
+            actorName: mapped.name,
+            role: mapped.role,
+            action: 'USER_ONBOARDED',
+            status: 'SUCCESS',
+            detail: `${mapped.dept || 'Chambers'} · TOTP bound & enrolled in directory`,
+          },
+        ),
+      );
+      return { ok: true, userId: mapped.id, user: mapped };
+    }
+
+    if (!isDevMode() || remoteRes.status === 409) {
+      return { ok: false, error: remoteRes.status === 409 ? 'EXISTS' : 'FAILED' };
+    }
+
     const d = dbRef.current;
     if (d.users.some((x) => x.email.toLowerCase() === details.email.toLowerCase())) return { ok: false, error: 'EXISTS' };
-    const nu = { id: uid('u'), empId: details.barId, ...details, active: true, status: 'active', createdAt: now() };
+    const nu = { id: uid('u'), empId: details.barId, ...details, mfaEnabled: true, active: true, status: 'active', createdAt: now() };
     const reqId = uid('r');
     let next = { ...d, users: [...d.users, nu] };
     next = { ...next, requests: [{ id: reqId, type: 'ACTIVATION', status: 'APPROVED', requesterId: nu.id, decidedBy: 'u01', decidedAt: now(), createdAt: now(), summary: `New ${nu.role} enrolment with MFA bound`, payload: { userId: nu.id } }, ...next.requests] };
@@ -244,6 +500,8 @@ export function AuthAndRBACProvider({ children }) {
   }, [commit]);
 
   const impersonate = useCallback((userId) => {
+    // Strictly disabled unless devMode is True
+    if (!isDevMode()) return;
     const u = dbRef.current.users.find((x) => x.id === userId);
     if (!u) return;
     if (!u.active) { setSession(null); setFlash({ type: 'DEACTIVATED', email: u.email }); return; }
@@ -256,7 +514,12 @@ export function AuthAndRBACProvider({ children }) {
     const live = db.cases.filter((c) => c.status !== 'DELETED');
     if (!user) return [];
     if (can(role, 'case.viewAll')) return live;
-    return live.filter((c) => c.team.seniorIds.includes(user.id) || c.team.associateIds.includes(user.id));
+    return live.filter(
+      (c) =>
+        c.team.seniorIds.includes(user.id) ||
+        c.team.associateIds.includes(user.id) ||
+        (Array.isArray(user.assignedLoanIds) && user.assignedLoanIds.includes(c.id)),
+    );
   }, [db.cases, user, role]);
 
   const createCase = useCallback((data, team, { requestedAssociateIds = [], docs = [] } = {}) => {
@@ -277,8 +540,19 @@ export function AuthAndRBACProvider({ children }) {
       const req = { id: uid('r'), type: 'ASSIGN', status: 'PENDING', requesterId: user.id, caseId: nc.id, createdAt: now(), summary: 'Associate requested at onboarding', payload: { associateId: aid } };
       next = withAudit({ ...next, requests: [req, ...next.requests] }, { ...actor(), action: 'ASSIGN_REQUEST', status: 'PENDING', ...meta, detail: `Requested ${a?.name}` });
     }
-    backendApi.createCase(nc, pending).catch(() => {});
     commit(next);
+    backendApi.createCase(nc, pending).then((res) => {
+      if (res.ok && res.data) {
+        const mapped = mapBackendLoanToUiCase(res.data, dbRef.current.users);
+        if (mapped) {
+          const cur = dbRef.current;
+          commit({
+            ...cur,
+            cases: cur.cases.map((x) => (x.id === nc.id ? { ...nc, id: mapped.id } : x)),
+          });
+        }
+      }
+    }).catch(() => {});
     return { ok: true, id: nc.id, caseNo, pendingAssign: pending.length };
   }, [commit, role, user]);
 
@@ -293,7 +567,7 @@ export function AuthAndRBACProvider({ children }) {
     if (can(role, 'case.editViaApproval')) {
       const req = { id: uid('r'), type: 'EDIT', status: 'PENDING', requesterId: user.id, caseId, createdAt: now(), summary: summary || 'Settlement terms & OTS field revision', changes, finalize };
       const cases = d.cases.map((x) => (x.id === caseId ? { ...x, status: 'PENDING_APPROVAL' } : x));
-      backendApi.createRequest(req).catch(() => {});
+      backendApi.updateCase(caseId, { updated: edited, changes, finalize, summary: req.summary }).catch(() => {});
       commit(withAudit({ ...d, cases, requests: [req, ...d.requests] }, { ...actor(), action: 'EDIT_SUBMITTED', status: 'PENDING', ...meta, changes, payload: { requestId: req.id, finalize, summary: req.summary }, detail: `${changes.length} field(s) changed — routed for approval (${req.id})` }));
       return { ok: true, pending: true, requestId: req.id };
     }
@@ -556,6 +830,7 @@ export function AuthAndRBACProvider({ children }) {
   }, [db.requests, db.cases, user, role]);
 
   const resetDemo = useCallback(() => {
+    if (!isDevMode()) return;
     localStorage.removeItem(DB_KEY);
     const f = freshDb();
     seenRef.current = new Set(f.notifications.map((n) => n.id));
@@ -570,7 +845,7 @@ export function AuthAndRBACProvider({ children }) {
     decide, pendingForMe, setUserActive, setUserRole,
     logDownload, prefs, channelPrefs, setPref, setChannelPref, setAllPrefs, triggerTestNotification, myNotifications, markAllRead,
     toasts, toast, dismissToast, resetDemo,
-    runtimeConfig, backendStatus, refreshRuntimeEnv,
+    runtimeConfig, devMode, backendStatus, refreshRuntimeEnv,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

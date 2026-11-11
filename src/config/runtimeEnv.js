@@ -13,20 +13,23 @@
  */
 
 const DEFAULT_ENV = {
+  devMode: 'true',
+  VITE_DEV_MODE: 'true',
   VITE_API_MODE: 'hybrid',
   VITE_FALLBACK_TO_LOCAL: 'true',
-  VITE_API_BASE_URL: 'http://localhost:8080/api/v1',
+  VITE_API_BASE_URL: 'http://localhost:8000/api/v1',
   VITE_API_TIMEOUT_MS: '8000',
   VITE_AUTH_LOGIN_ENDPOINT: '/auth/login',
-  VITE_AUTH_MFA_ENDPOINT: '/auth/mfa/verify',
+  VITE_AUTH_MFA_ENDPOINT: '/auth/verify-mfa',
   VITE_AUTH_SIGNUP_ENDPOINT: '/auth/signup',
   VITE_BOOTSTRAP_ENDPOINT: '/enclave/bootstrap',
-  VITE_CASES_ENDPOINT: '/cases',
-  VITE_REQUESTS_ENDPOINT: '/requests',
+  VITE_CASES_ENDPOINT: '/loans',
+  VITE_REQUESTS_ENDPOINT: '/approvals',
   VITE_USERS_ENDPOINT: '/users',
-  VITE_AUDIT_ENDPOINT: '/audit',
-  VITE_NOTIFICATIONS_ENDPOINT: '/notifications',
+  VITE_AUDIT_ENDPOINT: '/logs',
+  VITE_NOTIFICATIONS_ENDPOINT: '/notifications/alerts',
   VITE_PREFS_ENDPOINT: '/notifications/preferences',
+  VITE_WELCOME_EMAIL_ENDPOINT: 'http://localhost:8000/api/send-welcome-email',
   VITE_DOCX_LOG_ENDPOINT: '/documents/download-alert',
   VITE_REGISTRY_LOOKUP_ENDPOINT: '/registry/federated-lookup',
   VITE_ENCLAVE_REGION: 'IN-MUM-ENCLAVE-01',
@@ -73,7 +76,7 @@ export function getRuntimeConfig() {
   const merged = { ...DEFAULT_ENV };
 
   for (const [k, v] of Object.entries(buildEnv)) {
-    if (k.startsWith('VITE_') && v !== undefined && v !== '') {
+    if ((k.startsWith('VITE_') || k === 'devMode' || k === 'DEV_MODE') && v !== undefined && v !== '') {
       merged[k] = String(v);
     }
   }
@@ -101,6 +104,34 @@ export function getEnv(key, fallback = '') {
 export function getBoolEnv(key, fallback = false) {
   const v = String(getEnv(key, String(fallback))).trim().toLowerCase();
   return v === 'true' || v === '1' || v === 'yes';
+}
+
+/**
+ * Evaluates whether `devMode` is explicitly True in the environment.
+ * Checks `devMode` (highest priority if explicitly set in runtime/build env),
+ * then `DEV_MODE`, then `VITE_DEV_MODE`.
+ * Only when `devMode` is True are local stub role selectors and demo bypasses active;
+ * otherwise the app performs direct frontend-to-backend calls.
+ */
+export function isDevMode(cfg = getRuntimeConfig()) {
+  const winCfg = typeof window !== 'undefined' && window.__RUNTIME_CONFIG__ ? window.__RUNTIME_CONFIG__ : {};
+  const buildEnv = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
+
+  // Check explicit runtime overrides first, then build env, then merged config
+  const raw =
+    winCfg.devMode ??
+    winCfg.DEV_MODE ??
+    winCfg.VITE_DEV_MODE ??
+    buildEnv.devMode ??
+    buildEnv.DEV_MODE ??
+    buildEnv.VITE_DEV_MODE ??
+    cfg?.devMode ??
+    cfg?.DEV_MODE ??
+    cfg?.VITE_DEV_MODE ??
+    'true';
+
+  const normalized = String(raw).trim().toLowerCase();
+  return normalized === 'true' || normalized === '1' || normalized === 'yes';
 }
 
 /**

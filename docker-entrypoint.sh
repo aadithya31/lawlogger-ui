@@ -27,11 +27,11 @@ if [ -f "$ENV_FILE" ]; then
   done < "$ENV_FILE"
 fi
 
-# 3. Generate /usr/share/nginx/html/env-config.js from all VITE_* environment variables
+# 3. Generate /usr/share/nginx/html/env-config.js from VITE_* and devMode environment variables
 {
   echo "// Auto-generated at container runtime from env.prod / container environment"
   echo "window.__RUNTIME_CONFIG__ = {"
-  env | grep '^VITE_' | while IFS='=' read -r k v; do
+  env | grep -E '^(VITE_|devMode=|DEV_MODE=)' | while IFS='=' read -r k v; do
     escaped=$(printf '%s' "$v" | sed 's/\\/\\\\/g; s/"/\\"/g')
     echo "  \"$k\": \"$escaped\","
   done

@@ -11,12 +11,20 @@ import react from '@vitejs/plugin-react';
  * 2. Copies `env.prod` into `dist/env.prod` during build so container/static
  *    servers can also serve or volume-mount `/env.prod` at runtime.
  */
+function resolveEnvProdFile() {
+  const candidates = [
+    path.resolve(process.cwd(), 'env.prod'),
+    path.resolve(process.cwd(), '.env.prod'),
+  ];
+  return candidates.find((p) => fs.existsSync(p)) || null;
+}
+
 function runtimeEnvProdPlugin() {
   const serveEnvProd = (req, res, next) => {
     const cleanUrl = (req.url || '').split('?')[0];
     if (cleanUrl === '/env.prod') {
-      const envProdPath = path.resolve(process.cwd(), 'env.prod');
-      if (fs.existsSync(envProdPath)) {
+      const envProdPath = resolveEnvProdFile();
+      if (envProdPath) {
         res.setHeader('Content-Type', 'text/plain; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
         res.end(fs.readFileSync(envProdPath, 'utf-8'));
@@ -35,9 +43,9 @@ function runtimeEnvProdPlugin() {
       server.middlewares.use(serveEnvProd);
     },
     closeBundle() {
-      const src = path.resolve(process.cwd(), 'env.prod');
+      const src = resolveEnvProdFile();
       const destDir = path.resolve(process.cwd(), 'dist');
-      if (fs.existsSync(src) && fs.existsSync(destDir)) {
+      if (src && fs.existsSync(destDir)) {
         fs.copyFileSync(src, path.join(destDir, 'env.prod'));
       }
     },
@@ -46,6 +54,7 @@ function runtimeEnvProdPlugin() {
 
 export default defineConfig({
   plugins: [react(), runtimeEnvProdPlugin()],
+  envPrefix: ['VITE_', 'devMode', 'DEV_MODE'],
   server: { port: 5173 },
   build: { chunkSizeWarningLimit: 1500 },
 });

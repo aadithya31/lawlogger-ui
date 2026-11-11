@@ -34,7 +34,7 @@ const INITIAL_DOCS = [
 export default function OnboardClient() {
   const nav = useNavigate();
   const {
-    db, user, role, can, createCase, toast,
+    db, user, role, can, createCase, toast, devMode,
   } = useAuth();
 
   const canCreate = can('case.create');
@@ -136,6 +136,15 @@ export default function OnboardClient() {
     const profile = await fetchRegistry(registryQuery, (stepKey) => {
       setResolvedSources((prev) => [...prev, stepKey]);
     });
+    if (!profile) {
+      setFetching(false);
+      toast({
+        priority: 'HIGH',
+        title: 'Registry Service Unreachable',
+        body: 'Direct backend mode (devMode=False) is active and no registry record was returned from the backend.',
+      });
+      return;
+    }
     const nextSeq = String((db.caseSeq || 190) + 1).padStart(4, '0');
     const routeSummary = check.isValid && check.routeLabel ? ` [Route: ${check.routeLabel}]` : '';
     setData({
@@ -241,7 +250,7 @@ export default function OnboardClient() {
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
       <PageHeader
-        code="MODULE 01 // CLIENT & LOAN SETTLEMENT ONBOARDING"
+        code="CLIENT & LOAN SETTLEMENT ONBOARDING"
         title="Onboard Corporate / Retail Client Mandate"
         subtitle="Ingest verified KYC, CBS loan ledger, and OTS financial restructuring parameters into the enclave registry."
         right={
@@ -298,34 +307,36 @@ export default function OnboardClient() {
 
           </div>
 
-          {/* Sample Identifier Quick-Test Presets */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="micro !text-[9px] mr-1">Test Presets:</span>
-            {SAMPLE_IDENTIFIERS.map((s) => (
-              <button
-                key={s.value}
-                type="button"
-                onClick={() => setRegistryQuery(s.value)}
-                className={cx(
-                  'h-6 px-2 font-mono text-[9px] tracking-[0.08em] uppercase border transition-colors',
-                  registryQuery === s.value
-                    ? 'border-[#B5893D] bg-[#FBF5E8] text-[#7A5A22] dark:border-[#C89D4F] dark:bg-[#1F1610] dark:text-[#C89D4F]'
-                    : 'border-[#DED6C6] bg-[#F7F5F0] text-[#5A5048] hover:border-[#C59B52] dark:border-[#2C201C] dark:bg-[#140D0B] dark:text-[#9E9289]',
-                )}
-              >
-                {s.label}: {s.value}
-              </button>
-            ))}
-            {registryQuery && (
-              <button
-                type="button"
-                onClick={() => setRegistryQuery('')}
-                className="h-6 px-2 font-mono text-[9px] uppercase text-[#9A3A22] dark:text-[#E58A6F] hover:underline"
-              >
-                Clear
-              </button>
-            )}
-          </div>
+          {/* Sample Identifier Quick-Test Presets (Dev Mode Only) */}
+          {devMode && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="micro !text-[9px] mr-1">Test Presets:</span>
+              {SAMPLE_IDENTIFIERS.map((s) => (
+                <button
+                  key={s.value}
+                  type="button"
+                  onClick={() => setRegistryQuery(s.value)}
+                  className={cx(
+                    'h-6 px-2 font-mono text-[9px] tracking-[0.08em] uppercase border transition-colors',
+                    registryQuery === s.value
+                      ? 'border-[#B5893D] bg-[#FBF5E8] text-[#7A5A22] dark:border-[#C89D4F] dark:bg-[#1F1610] dark:text-[#C89D4F]'
+                      : 'border-[#DED6C6] bg-[#F7F5F0] text-[#5A5048] hover:border-[#C59B52] dark:border-[#2C201C] dark:bg-[#140D0B] dark:text-[#9E9289]',
+                  )}
+                >
+                  {s.label}: {s.value}
+                </button>
+              ))}
+              {registryQuery && (
+                <button
+                  type="button"
+                  onClick={() => setRegistryQuery('')}
+                  className="h-6 px-2 font-mono text-[9px] uppercase text-[#9A3A22] dark:text-[#E58A6F] hover:underline"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Full-Width Real-Time Identifier Input Row */}
           <div className="w-full">
@@ -393,10 +404,10 @@ export default function OnboardClient() {
         </div>
       </section>
 
-      {/* Section 1: Client & Borrower KYC */}
+      {/* Client & Borrower KYC */}
       <SectionCard
         id="sec-client-kyc"
-        code="§ 01"
+        code="KYC"
         title="Client & Borrower KYC"
         subtitle="Corporate identification (MCA21 CIN / Income Tax PAN), registered office, and authorized signatory credentials."
         complete={sec1Complete}
@@ -533,10 +544,10 @@ export default function OnboardClient() {
         </div>
       </SectionCard>
 
-      {/* Section 2: Lender & Facility Details */}
+      {/* Lender & Facility Details */}
       <SectionCard
         id="sec-lender-facility"
-        code="§ 02"
+        code="LENDER"
         title="Lender & Facility Details"
         subtitle="Lead bank / consortium composition, Core Banking Loan Account Number (LAN), facility classification, and NPA date."
         complete={sec2Complete}
@@ -684,10 +695,10 @@ export default function OnboardClient() {
         </div>
       </SectionCard>
 
-      {/* Section 3: Financial & Settlement Figures (in ₹ / Cr) */}
+      {/* Financial & Settlement Figures (in ₹ / Cr) */}
       <SectionCard
         id="sec-financial-ots"
-        code="§ 03"
+        code="FINANCE"
         title="Financial & Settlement Figures (in ₹ / Cr)"
         subtitle="Sanctioned principal, total outstanding dues, haircut percentage, proposed One-Time Settlement (OTS) offer, and tranche schedule."
         complete={sec3Complete}
@@ -846,10 +857,10 @@ export default function OnboardClient() {
         </div>
       </SectionCard>
 
-      {/* Section 4: Legal & Pool Assignment */}
+      {/* Legal & Pool Assignment */}
       <SectionCard
         id="sec-legal-pool"
-        code="§ 04"
+        code="LEGAL"
         title="Legal & Pool Assignment"
         subtitle="Case Reference ID, DRT / NCLT judicial bench, lead Senior Associate, Associate execution pool, and initial document metadata."
         complete={sec4Complete}
@@ -1048,18 +1059,18 @@ export default function OnboardClient() {
         </div>
       </SectionCard>
 
-      {/* Section 5: Resolve 360 Post-Sales SOP & Deferment Profile */}
+      {/* Resolve 360 Deferment & Representation Profile */}
       <SectionCard
         id="sec-resolve360-sop"
-        code="§ 05"
-        title="Resolve 360 Post-Sales SOP & Deferment Profile (Steps 1–12)"
-        subtitle="Record EMI deferment reason (Step 6), preferred meeting location (Steps 8–9), family members (Annexure B), call forwarding (Step 10), and ₹2,999/- onboarding fee & security cheque particulars (Step 1)."
+        code="DEFERMENT"
+        title="Resolve 360 Deferment & Representation Profile"
+        subtitle="Record EMI deferment reason, preferred meeting location, protected family members, call forwarding, onboarding retainer status, and security cheque particulars."
         complete={Boolean(data.sop?.defermentReason && data.sop?.preferredLocation)}
       >
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <FormField
             id="f-sop-reason"
-            label="Reason for EMI Deferment (Step 6)"
+            label="Reason for EMI Deferment"
             hint="Feeds Intimation, Loan Recall, Demand & Section 21 templates"
             className="lg:col-span-2"
           >
@@ -1076,7 +1087,7 @@ export default function OnboardClient() {
           <FormField
             id="f-sop-parent"
             label="S/o · D/o · W/o (Parent / Spouse Name)"
-            hint="Used in Step 9 Letter of Authorization"
+            hint="Used in Letter of Authorization"
           >
             <input
               id="f-sop-parent"
@@ -1090,7 +1101,7 @@ export default function OnboardClient() {
 
           <FormField
             id="f-sop-details"
-            label="Client-Specific Hardship Circumstances (Step 6)"
+            label="Client-Specific Hardship Circumstances"
             className="md:col-span-2 lg:col-span-3"
           >
             <input
@@ -1105,7 +1116,7 @@ export default function OnboardClient() {
 
           <FormField
             id="f-sop-location"
-            label="Preferred Physical Meeting Location (Steps 8–9)"
+            label="Preferred Physical Meeting Location"
             className="lg:col-span-2"
           >
             <input
@@ -1120,7 +1131,7 @@ export default function OnboardClient() {
 
           <FormField
             id="f-sop-forwarding"
-            label="Assigned Call Forwarding Number (Step 10)"
+            label="Assigned Call Forwarding Number"
           >
             <input
               id="f-sop-forwarding"
@@ -1134,7 +1145,7 @@ export default function OnboardClient() {
 
           <FormField
             id="f-sop-family"
-            label="Family Members List (Step 5 Annexure B & Family Declaration)"
+            label="Family Members & Protected Relatives"
             className="lg:col-span-2"
           >
             <input
@@ -1149,7 +1160,7 @@ export default function OnboardClient() {
 
           <FormField
             id="f-sop-contact"
-            label="Registered Further Contact (Step 5)"
+            label="Designated Settlement Officer Contact"
           >
             <input
               id="f-sop-contact"
@@ -1163,7 +1174,7 @@ export default function OnboardClient() {
 
           <FormField
             id="f-sop-fee"
-            label="Onboarding Fee Status (Step 1)"
+            label="Onboarding Retainer Status"
           >
             <input
               id="f-sop-fee"
@@ -1177,7 +1188,7 @@ export default function OnboardClient() {
 
           <FormField
             id="f-sop-cheques"
-            label="Security Cheques Recorded (Step 1 · Annexure F)"
+            label="Security Cheques Recorded"
             className="lg:col-span-2"
           >
             <input
@@ -1196,7 +1207,7 @@ export default function OnboardClient() {
       <div className="panel p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="micro">
           {sec1Complete && sec2Complete && sec3Complete && sec4Complete
-            ? '✓ ALL 4 MANDATORY SECTIONS COMPLETE — READY FOR ENCLAVE COMMIT'
+            ? '✓ ALL MANDATORY SECTIONS COMPLETE — READY FOR ENCLAVE COMMIT'
             : 'COMPLETE REQUIRED FIELDS MARKED WITH (*) BEFORE SEALING MANDATE'}
         </div>
         <div className="flex items-center gap-3">

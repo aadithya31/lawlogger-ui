@@ -176,13 +176,17 @@ export function FormField({ id, label, req, hint, error, right, className = '', 
   );
 }
 
-/** Numbered form section with a completion tick. */
+/** Form section card with a completion tick. */
 export function SectionCard({ code, title, subtitle, complete, children, id, right }) {
   return (
     <section id={id} className="panel animate-rise scroll-mt-24">
       <div className="flex items-start justify-between gap-3 px-6 pt-5 pb-4 border-b border-[#EFEAE1] dark:border-[#261B18]">
         <div className="flex items-start gap-3">
-          <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 border border-[#DFD5C3] text-[#7A5A22] bg-[#F7F4EC] dark:border-[#4A3728] dark:text-[#C89D4F] dark:bg-[#1E1412]">{code}</span>
+          {code && (
+            <span className="font-mono text-[10px] tracking-[0.12em] uppercase font-bold px-2 py-0.5 border border-[#DFD5C3] text-[#7A5A22] bg-[#F7F4EC] dark:border-[#4A3728] dark:text-[#C89D4F] dark:bg-[#1E1412]">
+              {code}
+            </span>
+          )}
           <div>
             <h3 className="text-[15px] font-bold tracking-tight text-[#181210] dark:text-[#F4EFE6]">{title}</h3>
             {subtitle && <p className="text-[12px] text-[#6E655F] dark:text-[#9E9289] mt-0.5">{subtitle}</p>}

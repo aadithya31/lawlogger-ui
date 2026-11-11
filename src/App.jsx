@@ -62,15 +62,15 @@ function ToastViewport() {
 }
 
 function DevRoleSwitcher() {
-  const { db, user, impersonate, resetDemo, runtimeConfig, refreshRuntimeEnv, toast } = useAuth();
+  const { db, user, impersonate, resetDemo, runtimeConfig, devMode, refreshRuntimeEnv, toast } = useAuth();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
 
-  if (!user) return null;
+  if (!user || !devMode) return null;
   if (String(runtimeConfig?.VITE_ENABLE_DEV_ROLE_SWITCHER || 'true').toLowerCase() === 'false') return null;
 
   return (
-    <div className="fixed bottom-4 right-5 z-40">
+    <div className="fixed bottom-2 left-5 z-40">
       {open ? (
         <div className="panel p-3.5 w-80 shadow-2xl animate-rise border-[#C59B52] dark:border-[#9E7B3B]">
           <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[#EFEAE1] dark:border-[#261B18]">

@@ -29,9 +29,9 @@ function buildDefaultTranches(c) {
   const t2 = Math.round(rem * 0.5);
   const t3 = rem - t2;
   return [
-    { id: 't1', label: 'Tranche 01 · Upfront Earnest Deposit', amount: upfront, dueDate: '2026-10-25', status: c?.status === 'FINALIZED' ? 'PAID' : 'ESCROW_LOCKED', mode: 'RTGS / No-Lien Escrow' },
-    { id: 't2', label: 'Tranche 02 · Interim Settlement Instalment', amount: t2, dueDate: '2026-11-30', status: c?.status === 'FINALIZED' ? 'PAID' : 'SCHEDULED', mode: 'NEFT / RTGS' },
-    { id: 't3', label: 'Tranche 03 · Final Settlement & NDC Release', amount: t3, dueDate: c?.ots?.dueDate || '2026-12-15', status: c?.status === 'FINALIZED' ? 'PAID' : 'SCHEDULED', mode: 'RTGS · Joint Compromise' },
+    { id: 't1', label: 'Upfront Earnest Deposit', amount: upfront, dueDate: '2026-10-25', status: c?.status === 'FINALIZED' ? 'PAID' : 'ESCROW_LOCKED', mode: 'RTGS / No-Lien Escrow' },
+    { id: 't2', label: 'Interim Settlement Instalment', amount: t2, dueDate: '2026-11-30', status: c?.status === 'FINALIZED' ? 'PAID' : 'SCHEDULED', mode: 'NEFT / RTGS' },
+    { id: 't3', label: 'Final Settlement & NDC Release', amount: t3, dueDate: c?.ots?.dueDate || '2026-12-15', status: c?.status === 'FINALIZED' ? 'PAID' : 'SCHEDULED', mode: 'RTGS · Joint Compromise' },
   ];
 }
 
@@ -143,7 +143,7 @@ export default function UpdateCase() {
     return (
       <div className="space-y-6">
         <PageHeader
-          code="MODULE 02 // SCREEN 6 · CASE & LOAN SETTLEMENT WORKSPACE"
+          code="CASE & LOAN SETTLEMENT WORKSPACE"
           title="Update Client & Loan Settlement View"
           subtitle="Select an active mandate in your RBAC pool to revise OTS terms, payment tranches, and settlement status."
         />
@@ -218,14 +218,13 @@ export default function UpdateCase() {
   const handleAddTranche = () => {
     setDraft((prev) => {
       const list = prev.tranches || [];
-      const nextIdx = list.length + 1;
       return {
         ...prev,
         tranches: [
           ...list,
           {
             id: `t${Date.now()}`,
-            label: `Tranche 0${nextIdx} · Supplemental Milestone`,
+            label: 'Supplemental Settlement Milestone',
             amount: 50000,
             dueDate: prev.ots?.dueDate || '2026-12-31',
             status: 'SCHEDULED',
@@ -252,9 +251,9 @@ export default function UpdateCase() {
     setDraft((prev) => ({
       ...prev,
       tranches: [
-        { id: 't1', label: 'Tranche 01 · Upfront Earnest Deposit', amount: upfront, dueDate: '2026-10-25', status: 'ESCROW_LOCKED', mode: 'RTGS / No-Lien Escrow' },
-        { id: 't2', label: 'Tranche 02 · Interim Settlement Instalment', amount: t2, dueDate: '2026-11-30', status: 'SCHEDULED', mode: 'NEFT / RTGS' },
-        { id: 't3', label: 'Tranche 03 · Final Settlement & NDC Release', amount: t3, dueDate: prev.ots?.dueDate || '2026-12-15', status: 'SCHEDULED', mode: 'RTGS · Joint Compromise' },
+        { id: 't1', label: 'Upfront Earnest Deposit', amount: upfront, dueDate: '2026-10-25', status: 'ESCROW_LOCKED', mode: 'RTGS / No-Lien Escrow' },
+        { id: 't2', label: 'Interim Settlement Instalment', amount: t2, dueDate: '2026-11-30', status: 'SCHEDULED', mode: 'NEFT / RTGS' },
+        { id: 't3', label: 'Final Settlement & NDC Release', amount: t3, dueDate: prev.ots?.dueDate || '2026-12-15', status: 'SCHEDULED', mode: 'RTGS · Joint Compromise' },
       ],
       ots: { ...prev.ots, instalments: 3 },
     }));
@@ -318,8 +317,8 @@ export default function UpdateCase() {
     if (res.pending) {
       toast({
         priority: 'HIGH',
-        title: 'CASE_UPDATE_APPROVAL QUEUED (SCREEN 9)',
-        body: `${activeCase.caseNo} placed in PENDING APPROVAL. Before vs. After field diffs routed to Screen 9 (Requests & Approvals).`,
+        title: 'CASE_UPDATE_APPROVAL QUEUED',
+        body: `${activeCase.caseNo} placed in PENDING APPROVAL. Before vs. After field diffs routed to Requests & Approvals.`,
       });
     } else {
       toast({
@@ -340,7 +339,7 @@ export default function UpdateCase() {
       toast({
         priority: 'NORMAL',
         title: 'ASSIGNMENT REQUEST ROUTED TO MANAGING PARTNER',
-        body: `Requested ${assoc?.name} for ${activeCase.caseNo}. Pending Managing Partner approval in Screen 9.`,
+        body: `Requested ${assoc?.name} for ${activeCase.caseNo}. Pending Managing Partner approval in Requests & Approvals.`,
       });
     }
   };
@@ -358,7 +357,7 @@ export default function UpdateCase() {
         toast({
           priority: 'HIGH',
           title: 'Pending Deletion Request Exists',
-          body: `A DELETE_RECORD_REQUEST is already awaiting Managing Partner sign-off in Screen 9 for ${activeCase.caseNo}.`,
+          body: `A DELETE_RECORD_REQUEST is already awaiting Managing Partner sign-off in Requests & Approvals for ${activeCase.caseNo}.`,
         });
       }
       setDeleteModalOpen(false);
@@ -369,7 +368,7 @@ export default function UpdateCase() {
     setDeleteConfirmCode('');
     toast({
       priority: 'HIGH',
-      title: 'DELETE_RECORD_REQUEST SUBMITTED (SCREEN 9)',
+      title: 'DELETE_RECORD_REQUEST SUBMITTED',
       body: `Gated deletion request for ${activeCase.caseNo} routed to Managing Partner for mandatory approval.`,
     });
   };
@@ -394,7 +393,7 @@ export default function UpdateCase() {
   return (
     <div className="space-y-6">
       <PageHeader
-        code="MODULE 02 // SCREEN 6 · UPDATE CLIENT & LOAN SETTLEMENT WORKSPACE"
+        code="CASE & LOAN SETTLEMENT WORKSPACE"
         title="Update Client & Loan Settlement View"
         subtitle="Revise One-Time Settlement (OTS) offers, tranche payment milestones, DRT/NCLT hearing notes, and assigned legal rosters under strict RBAC governance."
         right={
@@ -413,7 +412,7 @@ export default function UpdateCase() {
               onClick={() => nav(`/docx/${activeCase.id}`)}
               className="btn-gold h-9 px-3.5 text-[10px]"
             >
-              <FileText size={13} /> DOCX Preview (Screen 5)
+              <FileText size={13} /> DOCX Preview
             </button>
           </div>
         }
@@ -439,7 +438,7 @@ export default function UpdateCase() {
             </div>
             <p className="text-[12px] text-[#5A5048] dark:text-[#9E9289] mt-0.5">
               {isAssociate &&
-                'Maker-Checker Enforced: Your edits do NOT mutate the finalized record directly. Clicking "SUBMIT UPDATE FOR APPROVAL & NOTIFICATION" dispatches a Before-vs-After diff to Screen 9.'}
+                'Maker-Checker Enforced: Your edits do NOT mutate the finalized record directly. Clicking "SUBMIT UPDATE FOR APPROVAL & NOTIFICATION" dispatches a Before-vs-After diff to the Requests & Approvals Queue.'}
               {isSenior &&
                 'Direct Finalization Unlocked: You may directly click "FINALIZE & PUSH NOTIFICATION" on assigned mandates, or request Managing Partner approval to add Associates.'}
               {isMP &&
@@ -618,9 +617,9 @@ export default function UpdateCase() {
             </div>
           </div>
 
-          {/* Section 1: Settlement Status, Borrower & Legal Forum */}
+          {/* Settlement Status, Borrower & Legal Forum */}
           <SectionCard
-            code="§ 01"
+            code="STATUS"
             title="Settlement Status, Borrower & Legal Forum"
             subtitle="Update mandate lifecycle state, DRT / NCLT bench particulars, and lender recovery officer metadata."
             complete={Boolean(draft.client.name && draft.lender.bank && draft.legal?.forum)}
@@ -697,9 +696,9 @@ export default function UpdateCase() {
             </div>
           </SectionCard>
 
-          {/* Section 2: OTS Offer Revisions (₹) */}
+          {/* OTS Offer Revisions (₹) */}
           <SectionCard
-            code="§ 02"
+            code="FINANCE"
             title="OTS Offer Revisions (₹) & Haircut Computation"
             subtitle="Revise proposed One-Time Settlement offer, upfront deposit, facility outstanding, and settlement tenure."
             complete={Boolean(draft.ots.amount && draft.loan.outstanding && !errors['ots.amount'])}
@@ -808,9 +807,9 @@ export default function UpdateCase() {
             </div>
           </SectionCard>
 
-          {/* Section 3: Tranche Payment Milestones */}
+          {/* Tranche Payment Milestones */}
           <SectionCard
-            code="§ 03"
+            code="SCHEDULE"
             title="Tranche Payment Milestones"
             subtitle="Configure escrow deposit and structured instalment milestones for the Joint Compromise Memo."
             complete={trancheDelta === 0 && (draft.tranches || []).length > 0}
@@ -906,9 +905,9 @@ export default function UpdateCase() {
             </div>
           </SectionCard>
 
-          {/* Section 4: Hearing / Negotiation Notes */}
+          {/* Hearing / Negotiation Notes */}
           <SectionCard
-            code="§ 04"
+            code="NOTES"
             title="Hearing & Negotiation Notes"
             subtitle="Chronological DRT / NCLT bench diary, lender committee minutes, and compromise stipulations."
             complete={Boolean((draft.notes || '').trim())}
@@ -943,17 +942,17 @@ export default function UpdateCase() {
             </FormField>
           </SectionCard>
 
-          {/* Section 4B: Resolve 360 Post-Sales SOP & Deferment Profile */}
+          {/* Resolve 360 Deferment & Representation Profile */}
           <SectionCard
-            code="§ 06"
-            title="Resolve 360 SOP & Deferment Profile (Steps 1–12)"
-            subtitle="Manage EMI deferment reason (Step 6), preferred meeting location (Steps 8–9), family members (Annexure B), and call forwarding details used across the 13 legal document templates."
+            code="DEFERMENT"
+            title="Resolve 360 Deferment & Representation Profile"
+            subtitle="Manage EMI deferment reason, preferred meeting location, protected family members, and call forwarding details used across the legal document templates."
             complete={Boolean(draft.sop?.defermentReason && draft.sop?.preferredLocation)}
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField
                 id="field-sop-reason"
-                label="Reason for EMI Deferment (Step 6)"
+                label="Reason for EMI Deferment"
                 className="sm:col-span-2"
               >
                 <input
@@ -968,7 +967,7 @@ export default function UpdateCase() {
 
               <FormField
                 id="field-sop-details"
-                label="Detailed Hardship Circumstances (Step 6)"
+                label="Detailed Hardship Circumstances"
                 className="sm:col-span-2"
               >
                 <input
@@ -983,7 +982,7 @@ export default function UpdateCase() {
 
               <FormField
                 id="field-sop-location"
-                label="Preferred Meeting Location (Steps 8–9)"
+                label="Preferred Meeting Location"
                 className="sm:col-span-2"
               >
                 <input
@@ -1006,7 +1005,7 @@ export default function UpdateCase() {
                 />
               </FormField>
 
-              <FormField id="field-sop-forwarding" label="Call Forwarding Number (Step 10)">
+              <FormField id="field-sop-forwarding" label="Call Forwarding Number">
                 <input
                   id="field-sop-forwarding"
                   type="text"
@@ -1018,7 +1017,7 @@ export default function UpdateCase() {
 
               <FormField
                 id="field-sop-family"
-                label="Family Members (Step 5 Annexure B)"
+                label="Family Members & Protected Relatives"
                 className="sm:col-span-2"
               >
                 <input
@@ -1030,7 +1029,7 @@ export default function UpdateCase() {
                 />
               </FormField>
 
-              <FormField id="field-sop-contact" label="Registered Further Contact (Step 5)">
+              <FormField id="field-sop-contact" label="Designated Settlement Officer Contact">
                 <input
                   id="field-sop-contact"
                   type="text"
@@ -1040,7 +1039,7 @@ export default function UpdateCase() {
                 />
               </FormField>
 
-              <FormField id="field-sop-fee" label="Onboarding Fee & Security Cheques (Step 1)">
+              <FormField id="field-sop-fee" label="Onboarding Retainer & Security Cheques">
                 <input
                   id="field-sop-fee"
                   type="text"
@@ -1052,9 +1051,9 @@ export default function UpdateCase() {
             </div>
           </SectionCard>
 
-          {/* Section 5: Assigned Team Roster */}
+          {/* Assigned Team Roster */}
           <SectionCard
-            code="§ 05"
+            code="ROSTER"
             title="Assigned Legal Team Roster"
             subtitle={
               canManageTeam
@@ -1191,8 +1190,8 @@ export default function UpdateCase() {
             <div>
               <div className="micro">
                 {isAssociate
-                  ? 'MAKER-CHECKER SUBMISSION · ROUTES TO SCREEN 9'
-                  : 'DIRECT EXECUTION AUTHORITY · LOGS TO SCREEN 8'}
+                  ? 'MAKER-CHECKER SUBMISSION · ROUTES TO APPROVAL QUEUE'
+                  : 'DIRECT EXECUTION AUTHORITY · LOGS TO AUDIT TRAIL'}
               </div>
               <div className="text-[14px] font-bold text-[#181210] dark:text-[#F4EFE6] mt-0.5">
                 {isAssociate
@@ -1254,7 +1253,7 @@ export default function UpdateCase() {
                     </h3>
                     <p className="text-[12px] text-[#5A5048] dark:text-[#9E9289] mt-1 max-w-2xl leading-relaxed">
                       Technical Admins cannot unilaterally purge a case record. Initiating deletion creates a cryptographic{' '}
-                      <code className="font-mono font-bold">DELETE_RECORD_REQUEST</code> in Screen 9 that requires explicit{' '}
+                      <code className="font-mono font-bold">DELETE_RECORD_REQUEST</code> in the Requests &amp; Approvals Queue that requires explicit{' '}
                       <strong>Managing Partner</strong> sign-off before the record transitions to <code className="font-mono">DELETED</code>.
                     </p>
                   </div>
@@ -1278,13 +1277,13 @@ export default function UpdateCase() {
       <Modal
         open={assignModalOpen}
         onClose={() => setAssignModalOpen(false)}
-        code="RBAC POOL ESCALATION // SCREEN 9"
+        code="RBAC POOL ESCALATION // GOVERNANCE QUEUE"
         title="Request Associate Assignment (Managing Partner Approval)"
       >
         <form onSubmit={handleRequestAssociateSubmit} className="space-y-4">
           <p className="text-[12px] text-[#6E655F] dark:text-[#9E9289] leading-relaxed">
             Senior Associates cannot assign Associates directly. Submitting this request places an{' '}
-            <code className="font-mono">ASSIGN</code> item in the Managing Partner&apos;s approval queue (Screen 9) for{' '}
+            <code className="font-mono">ASSIGN</code> item in the Managing Partner&apos;s approval queue for{' '}
             <strong>{activeCase.caseNo}</strong> ({activeCase.client.name}).
           </p>
 
@@ -1348,7 +1347,7 @@ export default function UpdateCase() {
           <div className="p-3.5 border border-[#E2B4A6] bg-[#FCF1EC] dark:border-[#5A2A1F] dark:bg-[#24120E] text-[12px] text-[#9A3A22] dark:text-[#E58A6F]">
             <strong>Target Mandate:</strong> {activeCase.caseNo} — {activeCase.client.name} ({activeCase.lender.bank}, OTS {inr(activeCase.ots.amount)}).
             <div className="mt-1">
-              This action will log a high-priority <code className="font-mono">DELETE_REQUEST</code> event in Screen 8 and queue the record for Managing Partner approval in Screen 9.
+              This action will log a high-priority <code className="font-mono">DELETE_REQUEST</code> event in the Audit Logger and queue the record for Managing Partner approval.
             </div>
           </div>
 
@@ -1356,7 +1355,7 @@ export default function UpdateCase() {
             id="modal-delete-reason"
             label="Mandatory Forensic Reason for Record Deletion"
             req
-            hint="Reviewed by Managing Partner in Screen 9 prior to execution"
+            hint="Reviewed by Managing Partner prior to execution"
           >
             <textarea
               id="modal-delete-reason"

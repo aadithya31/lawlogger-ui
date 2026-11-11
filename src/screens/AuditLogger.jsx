@@ -38,7 +38,7 @@ const ACTION_CATEGORY_MAP = {
 const ACTION_CATEGORIES = [
   { key: 'ALL', label: 'All Action Categories' },
   { key: 'LOGIN', label: 'LOGIN · Gateway Auth' },
-  { key: 'MFA_VERIFIED', label: 'MFA_VERIFIED · TOTP Step-2' },
+  { key: 'MFA_VERIFIED', label: 'MFA_VERIFIED · TOTP Challenge' },
   { key: 'DOCX_DOWNLOAD', label: 'DOCX_DOWNLOAD · Exfiltration Alert' },
   { key: 'CASE_UPDATED', label: 'CASE_UPDATED · Direct Case / OTS Mutation' },
   { key: 'APPROVAL_REQUESTED', label: 'APPROVAL_REQUESTED · Queue Submission' },
@@ -151,7 +151,7 @@ export default function AuditLogger() {
     return (
       <div className="space-y-6">
         <PageHeader
-          code="MODULE 06 // SCREEN 8 · SPECIAL AUDIT LOGGER VIEW"
+          code="FORENSIC TELEMETRY // AUDIT TRAIL"
           title="Special Audit Logger View"
           subtitle="Tamper-evident chronological ledger of all enclave operations."
           right={<RoleBadge role={role} />}
@@ -186,7 +186,7 @@ export default function AuditLogger() {
   return (
     <div className="space-y-6">
       <PageHeader
-        code="MODULE 06 // SCREEN 8 · SPECIAL AUDIT LOGGER VIEW"
+        code="FORENSIC TELEMETRY // AUDIT TRAIL"
         title="Special Audit Logger View"
         subtitle="High-density tamper-evident forensic ledger recording every login, MFA verification, DOCX exfiltration alert, case mutation, approval decision, and record deletion."
         right={

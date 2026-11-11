@@ -80,7 +80,7 @@ export const DEPARTMENTS = ['Banking & Restructuring', 'Insolvency & NCLT', 'DRT
 // Single schema for onboarding, update view, diff labels and DOCX generation.
 export const SECTIONS = [
   {
-    key: 'client', code: '§ 01', title: 'Client Particulars',
+    key: 'client', code: 'KYC', title: 'Client Particulars',
     fields: [
       { k: 'name', label: 'Borrower Name', req: true, ph: 'As per KYC / MCA' },
       { k: 'cin', label: 'CIN', ph: 'U17110MH2011PTC215432', pattern: /^[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$/, upper: true, hint: '21-char MCA Corporate ID (corporates only)' },
@@ -93,7 +93,7 @@ export const SECTIONS = [
     ],
   },
   {
-    key: 'lender', code: '§ 02', title: 'Lender / Financial Institution',
+    key: 'lender', code: 'LENDER', title: 'Lender / Financial Institution',
     fields: [
       { k: 'bank', label: 'Lender Name', req: true, type: 'select', options: BANKS },
       { k: 'consortium', label: 'Consortium', ph: 'e.g. SBI-led consortium of 4' },
@@ -103,7 +103,7 @@ export const SECTIONS = [
     ],
   },
   {
-    key: 'loan', code: '§ 03', title: 'Loan Account',
+    key: 'loan', code: 'LOAN', title: 'Loan Account',
     fields: [
       { k: 'accountNo', label: 'Loan Account No.', req: true, ph: 'Account / LAN' },
       { k: 'type', label: 'Facility Type', req: true, type: 'select', options: LOAN_TYPES },
@@ -114,7 +114,7 @@ export const SECTIONS = [
     ],
   },
   {
-    key: 'ots', code: '§ 04', title: 'One-Time Settlement (OTS)',
+    key: 'ots', code: 'OTS', title: 'One-Time Settlement (OTS)',
     fields: [
       { k: 'amount', label: 'Proposed OTS Amount (₹)', req: true, type: 'money' },
       { k: 'upfront', label: 'Upfront Tranche (₹)', type: 'money' },
@@ -124,7 +124,7 @@ export const SECTIONS = [
     ],
   },
   {
-    key: 'legal', code: '§ 05', title: 'Legal Forum',
+    key: 'legal', code: 'LEGAL', title: 'Legal Forum',
     fields: [
       { k: 'caseRef', label: 'Case Reference ID', ph: 'VCA/REF/…' },
       { k: 'forum', label: 'DRT / NCLT Bench', type: 'select', options: FORUMS },
@@ -132,17 +132,17 @@ export const SECTIONS = [
     ],
   },
   {
-    key: 'sop', code: '§ 06', title: 'Resolve 360 SOP & Deferment Profile',
+    key: 'sop', code: 'DEFERMENT', title: 'Resolve 360 Deferment & Representation Profile',
     fields: [
-      { k: 'defermentReason', label: 'Reason for EMI Deferment (Step 6)', wide: true, ph: 'e.g. Loss of employment / medical emergency / business disruption' },
+      { k: 'defermentReason', label: 'Reason for EMI Deferment', wide: true, ph: 'e.g. Loss of employment / medical emergency / business disruption' },
       { k: 'defermentDetails', label: 'Detailed Hardship Circumstances', wide: true, ph: 'Specific facts giving rise to temporary repayment difficulty' },
-      { k: 'preferredLocation', label: 'Preferred Meeting Location (Step 8–9)', wide: true, ph: 'e.g. Client office / Chamber of VC & Associates' },
+      { k: 'preferredLocation', label: 'Preferred Meeting Location', wide: true, ph: 'e.g. Client office / Chamber of VC & Associates' },
       { k: 'parentOrSpouseName', label: 'S/o / D/o / W/o (Parent / Spouse Name)', ph: 'For Letter of Authorization' },
-      { k: 'familyMembers', label: 'Family Members (Step 5 Annexure B)', wide: true, ph: 'e.g. Mrs. Sunita (Wife), Mr. Rohan (Son)' },
-      { k: 'callForwardingNo', label: 'Call Forwarding Number (Step 10)', ph: '+91 90356 73295' },
-      { k: 'furtherContact', label: 'Registered Further Contact (Step 5)', ph: 'Nischal (Settlement Officer) — +91 90356 73295' },
-      { k: 'onboardingFee', label: 'Onboarding Fee Status (Step 1)', ph: '₹ 2,999/- Paid' },
-      { k: 'securityCheques', label: 'Security Cheques Recorded (Step 1)', ph: 'e.g. 2 PDCs recorded in Annexure F Agreement' },
+      { k: 'familyMembers', label: 'Family Members & Protected Relatives', wide: true, ph: 'e.g. Mrs. Sunita (Wife), Mr. Rohan (Son)' },
+      { k: 'callForwardingNo', label: 'Call Forwarding Number', ph: '+91 90356 73295' },
+      { k: 'furtherContact', label: 'Designated Settlement Officer Contact', ph: 'Nischal (Settlement Officer) — +91 90356 73295' },
+      { k: 'onboardingFee', label: 'Onboarding Retainer Status', ph: '₹ 2,999/- Paid' },
+      { k: 'securityCheques', label: 'Security Cheques Recorded', ph: 'e.g. 2 Security PDCs Recorded in Client Agreement' },
     ],
   },
 ];
@@ -174,7 +174,7 @@ export const emptyCase = () => ({
     callForwardingNo: '+91 90356 73295',
     furtherContact: 'Nischal (Settlement Officer) — +91 90356 73295',
     onboardingFee: '₹ 2,999/- Paid',
-    securityCheques: '2 Security PDCs Recorded (Annexure F)',
+    securityCheques: '2 Security PDCs Recorded',
   },
   notes: '',
 });

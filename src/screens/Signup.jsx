@@ -59,7 +59,7 @@ function Progress({ step }) {
   );
 }
 
-function StepHeader({ step, total = 2, label }) {
+function StepHeader({ badge = 'Identity Enrolment', label }) {
   return (
     <div className="flex items-start justify-between">
       <span className="border px-2.5 py-1 text-[10px] font-mono tracking-[0.15em] uppercase flex items-center gap-1.5 bg-[#F7F4EC] border-[#DFD5C3] text-[#4A3F35] dark:bg-[#1E1412] dark:border-[#4A3728] dark:text-[#C89D4F]">
@@ -67,7 +67,7 @@ function StepHeader({ step, total = 2, label }) {
         <ShieldCheck size={11} className="text-[#B5893D] dark:text-[#C89D4F]" />
         {label}
       </span>
-      <span className="font-mono text-[11px] tracking-[0.15em] uppercase text-[#9A9086] dark:text-[#6E635B]">Step {String(step).padStart(2, '0')}/{String(total).padStart(2, '0')}</span>
+      <span className="font-mono text-[11px] tracking-[0.15em] uppercase text-[#9A9086] dark:text-[#6E635B]">{badge}</span>
     </div>
   );
 }
@@ -84,7 +84,7 @@ function Footer({ right, icon: I }) {
 /* ------------------------------ Step 1 ------------------------------ */
 
 function DetailsStep({ initial, onNext }) {
-  const { db } = useAuth();
+  const { db, devMode } = useAuth();
   const [f, setF] = useState(initial);
   const [errors, setErrors] = useState({});
   const [show, setShow] = useState(false);
@@ -117,6 +117,7 @@ function DetailsStep({ initial, onNext }) {
   };
 
   const fillSample = () => {
+    if (!devMode) return;
     const suffix = Math.floor(100 + Math.random() * 899);
     setF({
       name: 'Siddharth Singhania',
@@ -136,20 +137,22 @@ function DetailsStep({ initial, onNext }) {
     <form onSubmit={submit} noValidate>
       <Progress step={1} />
       <div className="p-10">
-        <StepHeader step={1} label="Signatory Registration" />
+        <StepHeader badge="Identity Profile" label="Signatory Registration" />
         <div className="flex items-start justify-between gap-3 mt-4">
           <div>
             <h1 className="text-[26px] font-bold tracking-tight text-[#181210] dark:text-[#F4EFE6] leading-tight">Enterprise Enrolment</h1>
             <p className="text-[13px] text-[#6E655F] dark:text-[#9E9289] mt-1">Register signatory credentials &amp; bind hardware MFA authenticator.</p>
           </div>
-          <button
-            type="button"
-            id="su-prefill-sample"
-            onClick={fillSample}
-            className="shrink-0 h-8 px-2.5 border font-mono text-[10px] tracking-[0.12em] uppercase bg-[#FBF5E8] border-[#C59B52] text-[#7A5A22] hover:bg-[#F5EAD2] dark:bg-[#1F1610] dark:border-[#5C4524] dark:text-[#C89D4F]"
-          >
-            Auto-Fill Demo
-          </button>
+          {devMode && (
+            <button
+              type="button"
+              id="su-prefill-sample"
+              onClick={fillSample}
+              className="shrink-0 h-8 px-2.5 border font-mono text-[10px] tracking-[0.12em] uppercase bg-[#FBF5E8] border-[#C59B52] text-[#7A5A22] hover:bg-[#F5EAD2] dark:bg-[#1F1610] dark:border-[#5C4524] dark:text-[#C89D4F]"
+            >
+              Auto-Fill Demo
+            </button>
+          )}
         </div>
         <div className="pb-5 border-b border-[#EFEAE1] dark:border-[#261B18]" />
 
@@ -266,7 +269,7 @@ function DetailsStep({ initial, onNext }) {
         <button id="su-continue" type="submit" className="w-full h-13 mt-7 font-mono text-[12px] font-semibold tracking-[0.18em] uppercase flex items-center justify-center gap-2 transition-colors duration-150 bg-[#18110F] text-white hover:bg-[#2A1F1C] dark:bg-[#F4EFE6] dark:text-[#18110F] dark:hover:bg-[#E5DEC9]">
           Bind Authenticator <ArrowRight size={15} />
         </button>
-        <Footer right="Step 1 · Identity" icon={IdCard} />
+        <Footer right="Identity Verification" icon={IdCard} />
       </div>
     </form>
   );
@@ -275,10 +278,10 @@ function DetailsStep({ initial, onNext }) {
 /* ------------------------------ Step 2 ------------------------------ */
 
 function EnrollStep({ details, onBack, onDone }) {
-  const { signup, toast } = useAuth();
+  const { signup, toast, devMode } = useAuth();
   const email = details.handle.trim().toLowerCase() + DOMAIN;
   const [secret, setSecret] = useState('JBSWY3DPEHPK3PXP');
-  const [code, setCode] = useState('592810');
+  const [code, setCode] = useState(devMode ? '592810' : '');
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -296,11 +299,11 @@ function EnrollStep({ details, onBack, onDone }) {
     if (code.length !== 6) { setError('Enter all six digits from your authenticator.'); return; }
     setBusy(true); setError('');
     await wait(600);
-    if (!verifyTotp(secret, code)) { setBusy(false); setError('Token mismatch — check device time sync and retry.'); setCode(''); return; }
-    const res = signup({ name: details.name.trim(), email, phone: details.phone.trim(), barId: details.barId.trim().toUpperCase(), dept: details.dept, role: details.role, password: details.password, totpSecret: secret });
+    if (!verifyTotp(secret, code, { allowDemo: devMode })) { setBusy(false); setError('Token mismatch — check device time sync and retry.'); setCode(''); return; }
+    const res = await signup({ name: details.name.trim(), email, phone: details.phone.trim(), barId: details.barId.trim().toUpperCase(), dept: details.dept, role: details.role, password: details.password, totpSecret: secret });
     setBusy(false);
     if (!res.ok) { setError(res.error === 'EXISTS' ? 'This identity was enrolled moments ago.' : 'Enrolment failed.'); return; }
-    toast({ title: 'Enrolment sealed', body: `${details.name} · awaiting Managing Partner activation` });
+    toast({ title: 'Enrolment sealed', body: `${details.name} · Google Authenticator MFA bound` });
     onDone({ ...res, email });
   };
 
@@ -308,7 +311,7 @@ function EnrollStep({ details, onBack, onDone }) {
     <form onSubmit={submit} noValidate>
       <Progress step={2} />
       <div className="p-10">
-        <StepHeader step={2} label="TOTP Enrollment" />
+        <StepHeader badge="MFA Binding" label="TOTP Enrollment" />
         <h1 className="text-[23px] font-bold tracking-tight text-[#181210] dark:text-[#F4EFE6] mt-4 flex items-center gap-2.5 leading-tight">
           <span className="hidden dark:inline-block w-2 h-2 bg-[#C89D4F]" />Cryptographic Onboarding
         </h1>
@@ -351,7 +354,7 @@ function EnrollStep({ details, onBack, onDone }) {
         <OtpInput value={code} onChange={(v) => { setCode(v); setError(''); }} error={!!error} idPrefix="enroll" />
         {error
           ? <div role="alert" className="mt-3 font-mono text-[11px] tracking-[0.06em] text-[#9A3A22] dark:text-[#E58A6F] flex items-center gap-2"><TriangleAlert size={13} />{error}</div>
-          : <div className="mt-3 micro !text-[9px]">Demo bypass: <span className="text-[#B5893D] dark:text-[#C89D4F]">000000</span></div>}
+          : devMode && <div className="mt-3 micro !text-[9px]">Demo bypass: <span className="text-[#B5893D] dark:text-[#C89D4F]">000000</span></div>}
 
         <button id="su-verify" type="submit" disabled={busy} className="w-full h-13 mt-5 font-mono text-[12px] font-semibold tracking-[0.18em] uppercase flex items-center justify-center gap-2 transition-colors duration-150 bg-[#18110F] text-white hover:bg-[#2A1F1C] dark:bg-[#F4EFE6] dark:text-[#18110F] dark:hover:bg-[#E5DEC9] disabled:opacity-70">
           {busy ? <>Sealing Enrolment<span className="animate-blink">_</span></> : <>Verify &amp; Seal Enrolment <ArrowRight size={15} /></>}
@@ -367,7 +370,7 @@ function EnrollStep({ details, onBack, onDone }) {
 
 function DoneStep({ result, details }) {
   const nav = useNavigate();
-  const { impersonate } = useAuth();
+  const { impersonate, devMode } = useAuth();
   return (
     <div>
       <div className="h-[3px] -mx-px -mt-px bg-[#18795B] dark:bg-[#4CC39A]" />
@@ -385,15 +388,17 @@ function DoneStep({ result, details }) {
             </div>
           ))}
         </dl>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-6">
-          <button
-            id="su-enter-terminal"
-            type="button"
-            onClick={() => { impersonate(result.userId); nav('/home'); }}
-            className="w-full h-12 font-mono text-[11px] font-semibold tracking-[0.16em] uppercase flex items-center justify-center gap-2 bg-[#18110F] text-white hover:bg-[#2A1F1C] dark:bg-[#F4EFE6] dark:text-[#18110F] dark:hover:bg-[#E5DEC9]"
-          >
-            Enter Terminal <ArrowRight size={14} />
-          </button>
+        <div className={cx('grid grid-cols-1 gap-3 mt-6', devMode && 'sm:grid-cols-2')}>
+          {devMode && (
+            <button
+              id="su-enter-terminal"
+              type="button"
+              onClick={() => { impersonate(result.userId); nav('/home'); }}
+              className="w-full h-12 font-mono text-[11px] font-semibold tracking-[0.16em] uppercase flex items-center justify-center gap-2 bg-[#18110F] text-white hover:bg-[#2A1F1C] dark:bg-[#F4EFE6] dark:text-[#18110F] dark:hover:bg-[#E5DEC9]"
+            >
+              Enter Terminal <ArrowRight size={14} />
+            </button>
+          )}
           <button
             id="su-return"
             type="button"

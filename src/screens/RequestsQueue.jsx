@@ -224,7 +224,7 @@ export default function RequestsQueue() {
       toast({
         priority: approve ? 'NORMAL' : 'HIGH',
         title: approve ? 'REQUEST APPROVED & EXECUTED' : 'REQUEST REJECTED & LOGGED',
-        body: `${REQUEST_TYPE_META[selectedReq.type]?.code || selectedReq.type} for ${selectedCase?.caseNo || ''} ${approve ? 'applied to live database' : 'rejected'}. Logged to Screen 8.`,
+        body: `${REQUEST_TYPE_META[selectedReq.type]?.code || selectedReq.type} for ${selectedCase?.caseNo || ''} ${approve ? 'applied to live database' : 'rejected'}. Recorded in the Audit Logger.`,
       });
     }
   };
@@ -232,7 +232,7 @@ export default function RequestsQueue() {
   return (
     <div className="space-y-6">
       <PageHeader
-        code="MODULE 05 // SCREEN 9 · REQUESTS & APPROVALS QUEUE TERMINAL"
+        code="MAKER-CHECKER GOVERNANCE // REQUESTS & APPROVALS"
         title="Requests & Approvals Queue"
         subtitle="Centralized maker-checker terminal for Associate case edit approvals, Senior Associate team assignment requests, and Technical Admin gated record deletions."
         right={
@@ -243,7 +243,7 @@ export default function RequestsQueue() {
               onClick={() => nav('/audit')}
               className="btn-ghost h-9 px-3.5 text-[10px]"
             >
-              <ScrollText size={13} /> Inspect Audit Log (Screen 8)
+              <ScrollText size={13} /> Inspect Audit Log
             </button>
           </div>
         }
@@ -259,7 +259,7 @@ export default function RequestsQueue() {
             </div>
             <p className="text-[12px] text-[#5A5048] dark:text-[#9E9289] mt-0.5">
               {isMP &&
-                'Managing Partner Authority: You can approve & execute (1) Associate Case Edit & Notification Finalization requests, (2) Senior Associate requests to assign an Associate, and (3) Technical Admin requests to Delete a Case/Client Record.'}
+                'Managing Partner Authority: You can approve & execute Associate Case Edit & Notification Finalization requests, Senior Associate requests to assign an Associate, and Technical Admin requests to Delete a Case/Client Record.'}
               {isSenior &&
                 'Senior Associate Authority: You can approve & execute Associate Case Edit & Notification Finalization requests on mandates within your assigned pool, and track your Associate assignment requests to the Managing Partner.'}
               {isAdmin &&
@@ -450,7 +450,7 @@ export default function RequestsQueue() {
                       onClick={() => nav(`/cases?caseId=${selectedCase.id}`)}
                       className="btn-ghost h-8 px-3 text-[10px]"
                     >
-                      Open in Screen 6 <ArrowRight size={12} />
+                      Open Case Workspace <ArrowRight size={12} />
                     </button>
                   )}
                 </div>
@@ -546,7 +546,7 @@ export default function RequestsQueue() {
                         <FormField
                           id="reviewer-decision-comment"
                           label="Reviewer Verification / Rejection Remarks"
-                          hint="Recorded permanently in the Screen 8 Audit Logger and sent to the requester"
+                          hint="Recorded permanently in the Audit Logger and sent to the requester"
                         >
                           <input
                             id="reviewer-decision-comment"

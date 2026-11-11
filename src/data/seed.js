@@ -4,7 +4,7 @@ const PW = 'Enclave-Secured-2025';
 const SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'; // shared demo secret for seeded users
 
 const u = (id, name, email, role, extra = {}) => ({
-  id, name, email, role, password: PW, totpSecret: SECRET, active: true, status: 'active',
+  id, name, email, role, password: PW, totpSecret: SECRET, mfaEnabled: false, active: true, status: 'active',
   phone: '+91 98' + String(id.charCodeAt(2) * 1234567).slice(0, 8), empId: 'VCA-' + id.toUpperCase(),
   barId: 'MAH/' + (1200 + id.charCodeAt(2) * 7) + '/2014', dept: 'Banking & Restructuring',
   createdAt: '2025-01-06T09:00:00.000Z', ...extra,
@@ -99,12 +99,12 @@ const c = (id, caseNo, client, lender, loan, ots, team, status = 'ACTIVE', updat
       callForwardingNo: '+91 90356 73295',
       furtherContact: 'Nischal (Settlement Officer) — +91 90356 73295',
       onboardingFee: '₹ 2,999/- Paid (Recorded in Agreement)',
-      securityCheques: '2 Security PDCs Recorded (Annexure F)',
+      securityCheques: '2 Security PDCs Recorded',
     },
     tranches: [
-      { id: 't1', label: 'Tranche 01 · Upfront Earnest Deposit', amount: upfrontAmt, dueDate: '2026-10-25', status: status === 'FINALIZED' ? 'PAID' : 'ESCROW_LOCKED', mode: 'RTGS / No-Lien Escrow' },
-      { id: 't2', label: 'Tranche 02 · Interim Settlement Instalment', amount: firstHalf, dueDate: '2026-11-30', status: status === 'FINALIZED' ? 'PAID' : 'SCHEDULED', mode: 'NEFT / RTGS' },
-      { id: 't3', label: 'Tranche 03 · Final Settlement & NDC Release', amount: secondHalf, dueDate: ots.dueDate || '2026-12-15', status: status === 'FINALIZED' ? 'PAID' : 'SCHEDULED', mode: 'RTGS · Joint Compromise' },
+      { id: 't1', label: 'Upfront Earnest Deposit', amount: upfrontAmt, dueDate: '2026-10-25', status: status === 'FINALIZED' ? 'PAID' : 'ESCROW_LOCKED', mode: 'RTGS / No-Lien Escrow' },
+      { id: 't2', label: 'Interim Settlement Instalment', amount: firstHalf, dueDate: '2026-11-30', status: status === 'FINALIZED' ? 'PAID' : 'SCHEDULED', mode: 'NEFT / RTGS' },
+      { id: 't3', label: 'Final Settlement & NDC Release', amount: secondHalf, dueDate: ots.dueDate || '2026-12-15', status: status === 'FINALIZED' ? 'PAID' : 'SCHEDULED', mode: 'RTGS · Joint Compromise' },
     ],
     team,
     status,
@@ -234,7 +234,7 @@ export const seedAudit = () => [
   log('a09', 95, 'u02', 'Rohan Mehta', ROLES.ADMIN, 'DELETE_REQUEST', 'Gurpreet Singh Sandhu', 'VCA/OTS/2026/0184', 'PENDING', 'Record deletion requested — awaiting Managing Partner approval (Request #r03)', {
     payload: { requestId: 'r03', caseNo: 'VCA/OTS/2026/0184', reason: 'Duplicate Lok Adalat vehicle loan docket; borrower settled directly at branch' },
   }),
-  log('a10', 35, 'u06', 'Dev Malhotra', ROLES.ASSOCIATE, 'MFA_FAILED', '', '', 'FAILED', 'Invalid TOTP code entered at step-2 challenge', {
+  log('a10', 35, 'u06', 'Dev Malhotra', ROLES.ASSOCIATE, 'MFA_FAILED', '', '', 'FAILED', 'Invalid TOTP code entered at authenticator challenge', {
     payload: { factor: 'TOTP-SHA1', attempt: 1, actionTaken: 'CHALLENGE_RETRY' },
   }),
 ];
@@ -242,24 +242,24 @@ export const seedAudit = () => [
 export const PRIMARY_TRIGGERS = [
   {
     key: 'DOCUMENT_DOWNLOAD',
-    code: 'TRG // 01',
+    code: 'DOCX_ALERT',
     title: 'Document Downloaded by Any User (Mandatory MD/MP Alert)',
-    desc: 'Fires an immediate high-priority security alert whenever any signatory exports or downloads a .docx legal instrument from Screen 5.',
+    desc: 'Fires an immediate high-priority security alert whenever any signatory exports or downloads a .docx legal instrument from the Document Previewer.',
     category: 'Security & Exfiltration',
     priority: 'HIGH',
     lockedForMp: true,
   },
   {
     key: 'EDIT_SUBMITTED',
-    code: 'TRG // 02',
+    code: 'CASE_EDIT',
     title: 'Associate Case Edit & Finalization Requested',
-    desc: 'Alerts when an Associate submits revised OTS figures, tranche milestones, or settlement notes for review on Screen 6.',
+    desc: 'Alerts when an Associate submits revised OTS figures, tranche milestones, or settlement notes for review in the Case & Settlement Workspace.',
     category: 'Maker-Checker Queue',
     priority: 'NORMAL',
   },
   {
     key: 'ASSIGN_REQUEST',
-    code: 'TRG // 03',
+    code: 'POOL_ASSIGN',
     title: 'Senior Associate Team Assignment Requested',
     desc: 'Alerts when a Senior Associate requests Managing Partner approval to add an Associate to a case pool.',
     category: 'Pool Governance',
@@ -267,7 +267,7 @@ export const PRIMARY_TRIGGERS = [
   },
   {
     key: 'DELETE_REQUEST',
-    code: 'TRG // 04',
+    code: 'RECORD_DELETE',
     title: 'Technical Admin Record Deletion Requested',
     desc: 'High-severity alert when a Technical Admin initiates a gated case/client record deletion requiring Managing Partner sign-off.',
     category: 'Destructive Governance',
@@ -275,7 +275,7 @@ export const PRIMARY_TRIGGERS = [
   },
   {
     key: 'CASE_FINALIZED',
-    code: 'TRG // 05',
+    code: 'OTS_FINAL',
     title: 'Case / Loan Settlement Status Finalized',
     desc: 'Alerts when a Senior Associate, Managing Partner, or Admin directly finalizes settlement terms or executes an approved update.',
     category: 'Settlement Lifecycle',
@@ -283,7 +283,7 @@ export const PRIMARY_TRIGGERS = [
   },
   {
     key: 'USER_DEACTIVATED',
-    code: 'TRG // 06',
+    code: 'USER_ACCESS',
     title: 'User Account Deactivated or Reactivated',
     desc: 'Alerts whenever a signatory identity is revoked (ERR_403 gateway lockout) or restored in the Manage Users console.',
     category: 'Identity & Access',

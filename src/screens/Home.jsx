@@ -100,7 +100,7 @@ export default function Home() {
           <div className="flex flex-wrap items-center gap-2.5">
             <GoldPill>
               <span className="w-1.5 h-1.5 rounded-full bg-[#18795B] dark:bg-[#4CC39A]" />
-              ENCLAVE COMMAND TERMINAL // MODULE 00
+              ENCLAVE COMMAND TERMINAL
             </GoldPill>
             <RoleBadge role={role} />
             <span
@@ -182,7 +182,7 @@ export default function Home() {
             <ShieldAlert size={18} className="text-[#B4472F] dark:text-[#E58A6F] mt-0.5 shrink-0" />
             <div>
               <div className="font-mono text-[10px] tracking-[0.14em] uppercase text-[#9A3A22] dark:text-[#E58A6F]">
-                ERR_403 · CLEARANCE WARNING · RESTRICTED MODULE
+                ERR_403 · CLEARANCE WARNING · RESTRICTED ACCESS
               </div>
               <div className="text-[13px] font-semibold text-[#181210] dark:text-[#F4EFE6] mt-0.5">
                 {clearanceWarning}
@@ -199,9 +199,9 @@ export default function Home() {
         </div>
       )}
 
-      {/* 3 Primary Interactive Command Cards */}
+      {/* Primary Interactive Command Cards */}
       <section aria-label="Primary Command Cards" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Card 1: Onboard a Client */}
+        {/* Card: Onboard a Client */}
         <div
           id="card-onboard-client"
           onClick={handleOnboardClick}
@@ -214,7 +214,7 @@ export default function Home() {
           <div>
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[10px] tracking-[0.15em] uppercase px-2 py-0.5 border border-[#DFD5C3] bg-[#F7F4EC] text-[#7A5A22] dark:border-[#4A3728] dark:bg-[#1E1412] dark:text-[#C89D4F]">
-                CMD // 01
+                CLIENT INTAKE
               </span>
               {canOnboard ? (
                 <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[#18795B] dark:text-[#4CC39A] flex items-center gap-1">
@@ -250,7 +250,7 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Card 2: Check on the Client / Loan Settlement */}
+        {/* Card: Check on the Client / Loan Settlement */}
         <div
           id="card-check-client"
           onClick={handleCheckClientClick}
@@ -263,7 +263,7 @@ export default function Home() {
           <div>
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[10px] tracking-[0.15em] uppercase px-2 py-0.5 border border-[#A3D9C6] bg-[#EFFAF5] text-[#18795B] dark:border-[#1E4638] dark:bg-[#11241E] dark:text-[#4CC39A]">
-                CMD // 02
+                PORTFOLIO LEDGER
               </span>
               <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[#5A5048] dark:text-[#9E9289]">
                 {visibleCases.length} Mandate(s) in Scope
@@ -295,7 +295,7 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Card 3: Manage Users */}
+        {/* Card: Manage Users */}
         <div
           id="card-manage-users"
           onClick={handleManageUsersClick}
@@ -313,7 +313,7 @@ export default function Home() {
           <div>
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[10px] tracking-[0.15em] uppercase px-2 py-0.5 border border-[#DFD5C3] bg-[#F7F4EC] text-[#7A5A22] dark:border-[#4A3728] dark:bg-[#1E1412] dark:text-[#C89D4F]">
-                CMD // 03
+                ACCESS GOVERNANCE
               </span>
               {canManageUsers ? (
                 <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[#18795B] dark:text-[#4CC39A] flex items-center gap-1">
@@ -342,7 +342,7 @@ export default function Home() {
             </div>
 
             <p className="text-[13px] text-[#6E655F] dark:text-[#9E9289] mt-4 leading-relaxed">
-              Assign or remove Senior Associates and Associates across Loan Settlement cases, or immediately deactivate signatory credentials to block Screen 1 login access.
+              Assign or remove Senior Associates and Associates across Loan Settlement cases, or immediately deactivate signatory credentials to block gateway login access.
             </p>
           </div>
 
@@ -389,7 +389,7 @@ export default function Home() {
                 onClick={() => nav('/docx')}
                 className="btn-gold h-9 px-3.5 text-[10px]"
               >
-                <FileText size={13} /> Open DOCX Previewer (Screen 5)
+                <FileText size={13} /> Open DOCX Previewer
               </button>
               {canManageUsers && (
                 <button
@@ -448,15 +448,14 @@ export default function Home() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[#E6DFD1] dark:border-[#261B18] bg-[#FBF9F4] dark:bg-[#160E0D]">
-                    <th className="py-3 px-4 lbl !text-[10px]">Case Reference</th>
-                    <th className="py-3 px-4 lbl !text-[10px]">Client / Borrower</th>
-                    <th className="py-3 px-4 lbl !text-[10px]">Lender &amp; Facility</th>
-                    <th className="py-3 px-4 lbl !text-[10px] text-right">Outstanding</th>
-                    <th className="py-3 px-4 lbl !text-[10px] text-right">Proposed OTS</th>
-                    <th className="py-3 px-4 lbl !text-[10px] text-center">Haircut</th>
-                    <th className="py-3 px-4 lbl !text-[10px]">Assigned Pool</th>
-                    <th className="py-3 px-4 lbl !text-[10px]">Status</th>
-                    <th className="py-3 px-4 lbl !text-[10px] text-right">Actions (Screen 5 / 6)</th>
+                    <th className="py-3 px-3 lbl !text-[10px]">Case Reference</th>
+                    <th className="py-3 px-3 lbl !text-[10px]">Client / Borrower</th>
+                    <th className="py-3 px-3 lbl !text-[10px]">Lender &amp; Facility</th>
+                    <th className="py-3 px-3 lbl !text-[10px] text-right">Outstanding</th>
+                    <th className="py-3 px-3 lbl !text-[10px] text-right">Proposed OTS</th>
+                    <th className="py-3 px-2.5 lbl !text-[10px] text-center">Haircut</th>
+                    <th className="py-3 px-3 lbl !text-[10px]">Assigned Pool</th>
+                    <th className="py-3 px-3 lbl !text-[10px] text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EFEAE1] dark:divide-[#261B18]">
@@ -472,16 +471,16 @@ export default function Home() {
                         key={c.id}
                         className="hover:bg-[#FBF9F4] dark:hover:bg-[#1C1311] transition-colors"
                       >
-                        <td className="py-3.5 px-4 whitespace-nowrap">
+                        <td className="py-3 px-3 whitespace-nowrap">
                           <div className="font-mono text-[12px] font-bold text-[#B5893D] dark:text-[#C89D4F]">
                             {c.caseNo}
                           </div>
-                          <div className="font-mono text-[10px] text-[#7A7067] dark:text-[#8A7E74] mt-0.5">
-                            {c.legal?.forum || 'DRT Mumbai-I'}
+                          <div className="mt-1 flex items-center gap-1.5">
+                            <StatusChip status={c.status} />
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4">
+                        <td className="py-3 px-3">
                           <div className="text-[13px] font-bold text-[#181210] dark:text-[#F4EFE6]">
                             {c.client.name}
                           </div>
@@ -490,7 +489,7 @@ export default function Home() {
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4">
+                        <td className="py-3 px-3">
                           <div className="text-[13px] font-medium text-[#181210] dark:text-[#F4EFE6]">
                             {c.lender.bank}
                           </div>
@@ -499,21 +498,21 @@ export default function Home() {
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4 text-right font-mono text-[12px] text-[#5A5048] dark:text-[#9E9289] whitespace-nowrap">
+                        <td className="py-3 px-3 text-right font-mono text-[12px] text-[#5A5048] dark:text-[#9E9289] whitespace-nowrap">
                           {fmtMoney(c.loan.outstanding)}
                         </td>
 
-                        <td className="py-3.5 px-4 text-right font-mono text-[12px] font-bold text-[#18795B] dark:text-[#4CC39A] whitespace-nowrap">
+                        <td className="py-3 px-3 text-right font-mono text-[12px] font-bold text-[#18795B] dark:text-[#4CC39A] whitespace-nowrap">
                           {fmtMoney(c.ots.amount)}
                         </td>
 
-                        <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                        <td className="py-3 px-2.5 text-center whitespace-nowrap">
                           <span className="font-mono text-[11px] px-2 py-0.5 border border-[#DFD5C3] bg-[#F7F4EC] text-[#7A5A22] dark:border-[#4A3728] dark:bg-[#1E1412] dark:text-[#C89D4F]">
                             {hPct}%
                           </span>
                         </td>
 
-                        <td className="py-3.5 px-4">
+                        <td className="py-3 px-3">
                           <div className="flex items-center gap-1 flex-wrap">
                             {teamMembers.length === 0 ? (
                               <span className="font-mono text-[10px] text-[#8C8177]">Unassigned</span>
@@ -527,18 +526,14 @@ export default function Home() {
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <StatusChip status={c.status} />
-                        </td>
-
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <td className="py-3 px-3 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
                               id={`btn-docx-${c.id}`}
                               onClick={() => nav(`/docx/${c.id}`)}
                               className="btn-gold h-8 px-2.5 text-[10px]"
-                              title="Open Screen 5 Interactive DOCX Previewer"
+                              title="Open Interactive DOCX Previewer"
                             >
                               <FileText size={12} /> DOCX Preview
                             </button>
@@ -547,7 +542,7 @@ export default function Home() {
                               id={`btn-update-${c.id}`}
                               onClick={() => nav(`/cases?caseId=${c.id}`)}
                               className="btn-ghost h-8 px-2.5 text-[10px]"
-                              title="Open Screen 6 Update Client View"
+                              title="Open Case & Settlement Workspace"
                             >
                               Update <ArrowUpRight size={12} />
                             </button>
@@ -567,7 +562,7 @@ export default function Home() {
       <Drawer
         open={usersDrawerOpen}
         onClose={() => setUsersDrawerOpen(false)}
-        code="MODULE 03 // ENCLAVE GOVERNANCE DRAWER"
+        code="IDENTITY & CLEARANCE GOVERNANCE"
         title="Manage Signatory Users & Case Pool Clearance"
         width="max-w-[1100px]"
         right={

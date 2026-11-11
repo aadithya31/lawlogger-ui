@@ -17,7 +17,7 @@ const PROFILES = [
       callForwardingNo: '+91 90356 73295',
       furtherContact: 'Nischal (Settlement Officer) — +91 90356 73295',
       onboardingFee: '₹ 2,999/- Paid',
-      securityCheques: '2 Security PDCs Recorded (Annexure F)',
+      securityCheques: '2 Security PDCs Recorded',
     },
     cibil: 'CMR-8 · 2 SMA-2 flags',
   },
@@ -36,7 +36,7 @@ const PROFILES = [
       callForwardingNo: '+91 90356 73295',
       furtherContact: 'Nischal (Settlement Officer) — +91 90356 73295',
       onboardingFee: '₹ 2,999/- Paid',
-      securityCheques: '2 Security PDCs Recorded (Annexure F)',
+      securityCheques: '2 Security PDCs Recorded',
     },
     cibil: 'CMR-9 · Wilful default review pending',
   },
@@ -55,7 +55,7 @@ const PROFILES = [
       callForwardingNo: '+91 90356 73295',
       furtherContact: 'Nischal (Settlement Officer) — +91 90356 73295',
       onboardingFee: '₹ 2,999/- Paid',
-      securityCheques: '2 Security PDCs Recorded (Annexure F)',
+      securityCheques: '2 Security PDCs Recorded',
     },
     cibil: 'CRISIL BB- (downgraded) · ICRA watch negative',
   },
@@ -74,7 +74,7 @@ const PROFILES = [
       callForwardingNo: '+91 90356 73295',
       furtherContact: 'Nischal (Settlement Officer) — +91 90356 73295',
       onboardingFee: '₹ 2,999/- Paid',
-      securityCheques: '2 Security PDCs Recorded (Annexure F)',
+      securityCheques: '2 Security PDCs Recorded',
     },
     cibil: 'CMR-7 · 1 SMA-1 flag',
   },
@@ -93,7 +93,7 @@ const PROFILES = [
       callForwardingNo: '+91 90356 73295',
       furtherContact: 'Nischal (Settlement Officer) — +91 90356 73295',
       onboardingFee: '₹ 2,999/- Paid',
-      securityCheques: '2 Security PDCs Recorded (Annexure F)',
+      securityCheques: '2 Security PDCs Recorded',
     },
     cibil: 'Consumer CIBIL 612 · Retail DPD 180+',
   },
@@ -112,7 +112,7 @@ const PROFILES = [
       callForwardingNo: '+91 90356 73295',
       furtherContact: 'Nischal (Settlement Officer) — +91 90356 73295',
       onboardingFee: '₹ 2,999/- Paid',
-      securityCheques: '2 Security PDCs Recorded (Annexure F)',
+      securityCheques: '2 Security PDCs Recorded',
     },
     cibil: 'Commercial CIBIL CMR-6 · LLPIN AAU-4912 Verified',
   },
@@ -128,6 +128,7 @@ export const REGISTRY_SOURCES = [
 ];
 
 import { backendApi } from '../lib/apiClient';
+import { isDevMode } from '../config/runtimeEnv';
 import { identifyEntity } from '../lib/identifierDetector';
 
 /**
@@ -179,6 +180,10 @@ export async function fetchRegistry(query = '', onStep = () => {}) {
       onStep(s.key);
     }
     return structuredClone(remote.data);
+  }
+
+  if (!isDevMode()) {
+    return null;
   }
 
   const q = query.trim().toLowerCase();
